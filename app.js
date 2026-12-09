@@ -16,17 +16,22 @@ const ops = [
   [10,'Контрольная операция',22,'Визуальный контроль, проверка вылета болта и штуцеров.']
 ];
 const names = {1:'Корпус пилота',2:'Корпус управления',3:'Дроссель',4:'Тарелка и дроссель',5:'Мембранный узел',6:'Пробка',7:'Финальная сборка',8:'Крепёжная операция',9:'Штуцеры и патрубок',10:'Контроль изделия'};
-const positions = { left:[9,2,4,3,6], right:[10,7,5,1,8] };
+/* Порядок постов в рядах задаётся стартовой позицией ТЗ (см. TZ_START.positions) */
 const parts = ['Болт регулировочный','Гайка к болту регулировочному М12','Пробка','Тарелка регулировочная','Пружина пилота','Крышка','Болт М6','Шайба А6','Ограничитель мембранный','Гайка М6','Тарелка пружины','Мембрана','Кольцо 017','Болт соединительный мембранный М6','Игла дросселя','Дроссель','Кольцо дросселя','Конус','Пружина возвратная','Винт с цилиндрической головкой М5×10','Шайба тонкая','Тарелка','Кольцо резиновое малое','Кольцо резиновое','Крышка нижняя','Патрубок','Дюза','Резиновое кольцо дюзы','Прокладка резиновая','Штуцер с полой иглой','Штуцер с иглой','Шайба решётка','Кольцо сетчатое','Кольцо металлическое','Штуцер','Крышка верхняя','Винт с цилиндрической головкой М5×14','Корпус пилота'];
 const partOps = {1:6,2:6,3:7,4:7,5:7,6:7,7:8,8:8,9:7,10:5,11:5,12:5,13:5,14:5,15:3,16:4,17:3,18:3,19:3,20:4,21:1,22:7,23:4,24:1,25:1,26:9,27:1,28:1,29:1,30:9,31:9,32:2,33:2,34:2,35:9,36:2,37:1,38:1};
+/* Демо-справочники выше — только стартовые данные ТЗ. В модели они живут в AppState
+   (opDefs / opNames / parts / unit) и свободно редактируются пользователем. */
+const UNIT_LIST = ['шт.', 'кг', 'упак.', 'л', 'м'];
+const MODES = { demo:'Демо-пример', free:'Своё производство' };
 const STATUS_TXT = { ok:'В норме', warn:'Высокая загрузка', bad:'Перегрузка', missing:'Нет поста' };
 const STATUS_COL = { ok:'#20a477', warn:'#e6a23c', bad:'#e45468', missing:'#9d8cff' };
 const LAYOUT_NAME = { current:'AS-IS · два ряда', line:'Линейная', u:'U-ячейка', custom:'Своя планировка' };
 const PARALLEL_LETTERS = ['Б','В','Г','Д','Е'];
 const SCN_LETTERS = ['А','Б','В','Г','Д','Е','Ж','И','К','Л','М','Н'];
 const MAX_STATIONS = 12;
+const MAX_OPS = 12;
 const SHIFTS_PER_MONTH = 22;
-const LS_MODEL = 'ventoC_model_v4', LS_SCN = 'ventoC_scenarios_v4';
+const LS_MODEL = 'ventoC_model_v5', LS_SCN = 'ventoC_scenarios_v5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,34 +39,95 @@ const fmt = n => Math.round(n).toLocaleString('ru-RU');
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 const deep = o => JSON.parse(JSON.stringify(o));
 
+/* ---------- Справочник операций: читаем из состояния, с откатом на демо-данные ---------- */
+function opList(s) {
+  const list = s && Array.isArray(s.opDefs) && s.opDefs.length ? s.opDefs : ops;
+  return list;
+}
+function opDef(s, op) {
+  const d = opList(s)[op-1];
+  return d || [op, 'Операция ' + op, 30, ''];
+}
+function opName(s, op) { return opDef(s, op)[1]; }
+function opDesc(s, op) { return opDef(s, op)[3] || ''; }
+function opShort(s, op) {
+  const nm = s && s.opNames ? s.opNames[op] : null;
+  return nm || opName(s, op);
+}
+function prodUnit(s) { return (s && s.unit) || 'шт.'; }
+window.AppOps = { list:opList, def:opDef, name:opName, desc:opDesc, short:opShort, unit:prodUnit, UNIT_LIST };
+
+/* ---------- Стартовая позиция: данные ТЗ «Фабрика процессов» (папка danniieTZ) ----------
+   Универсальный стартовый набор: подставляется в window.AppState при первом открытии
+   (или после «Сбросить всё»). Все значения можно менять в интерфейсе — модель пересчитается. */
+const TZ_START = {
+  source:'ТЗ «Фабрика процессов» · danniieTZ',
+  product:'VENTO-C',
+  productName:'Пульт управления регулятора давления газа',
+  weight:'≈ 2 кг',
+  parts:38,                 // 38 комплектующих в спецификации
+  operators:9,              // 9 операторов сборки (+ контролёр ОТК)
+  planQty:10,               // за смену сдать клиенту 10 изделий
+  planMinutes:20,           // продолжительность смены 20 минут
+  transportBatch:2,         // логист возит комплекты по 2 изделия
+  leadTimeMax:10,           // ВПП — не более 10 минут
+  logistCount:1,            // в AS-IS один пеший логист на тележке
+  logistRate:800,           // ставка логиста, ₽/час
+  hall:{ length:18.4, width:6.15, height:8 },
+  table:{ w:1.0, d:0.7, h:0.82 },
+  positions:{ left:[6,3,4,2,9], right:[8,1,5,7,10] },   // как на планировке ТЗ (низ -> верх ряда)
+  costs:{1:120000,2:95000,3:60000,4:110000,5:85000,6:70000,7:140000,8:160000,9:105000,10:90000}
+};
+window.APP_TZ = TZ_START;
+const TZ_TAKT = TZ_START.planMinutes*60/TZ_START.planQty;  // 120 с
+
 /* ---------- Значения по умолчанию ---------- */
+/* Габариты поста: стол из ТЗ (1000 × 700 мм) + зазоры и место оператора */
+const ST_W = +(TZ_START.table.w + 0.2).toFixed(2);   // 1.20 м
+const ST_D = +(TZ_START.table.d + 0.9).toFixed(2);   // 1.60 м
 function mkStation(op, x, z, a, cost) {
   return { id:'rm'+op+'_'+Math.random().toString(36).slice(2,7), op, x:+x.toFixed(2), z:+z.toFixed(2), a,
-    w:1.8, d:1.9, time:ops[op-1][2], operators:1, cost:cost||100000 };
+    w:ST_W, d:ST_D, time:ops[op-1][2], operators:1, cost:cost||100000 };
 }
 function defaultStations() {
-  const costs = {1:120000,2:95000,3:60000,4:110000,5:85000,6:70000,7:140000,8:160000,9:105000,10:90000};
+  const costs = TZ_START.costs, P = TZ_START.positions, H = TZ_START.hall;
+  const gap = Math.min(ST_W + 1.0, (H.length - 4)/5);           // 5 постов в ряд, проход ~1 м
+  const rowZ = Math.max(1.25, Math.min(2.9, H.width/2 - ST_D/2 - 0.25)); // два ряда вдоль длинной стены
   const S = [];
-  positions.left.forEach((op,k) => S.push(mkStation(op, (k-2)*2.4, -2.9, 0, costs[op])));
-  positions.right.forEach((op,k) => S.push(mkStation(op, (k-2)*2.4, 2.9, Math.PI, costs[op])));
+  P.left.forEach((op,k) => S.push(mkStation(op, (k-2)*gap, -rowZ, 0, costs[op])));
+  P.right.forEach((op,k) => S.push(mkStation(op, (k-2)*gap, rowZ, Math.PI, costs[op])));
   S.sort((a,b) => a.op - b.op);
   return S;
 }
 function defaultWarehouses() {
+  const H = TZ_START.hall, x0 = -(H.length/2 - 1.9), x1 = H.length/2 - 1.9;
   return [
-    { id:'whIn',  kind:'components', name:'Склад комплектующих',     x:-10.2, z:-7.6, a:0, w:3.6, d:1.2, cost:180000 },
-    { id:'whKit', kind:'kitting',    name:'Зона комплектации',       x:-14.5, z:-4.0, a:0, w:2.8, d:1.4, cost:60000 },
-    { id:'whOut', kind:'finished',   name:'Склад готовой продукции', x:15.2,  z:4.4,  a:0, w:3.4, d:2.2, cost:90000 }
+    { id:'whIn',  kind:'components', name:'Склад комплектующих', short:'Комплектующие', x:+x0.toFixed(2), z:0,    a:0, w:2.0, d:0.8, cost:180000 },
+    { id:'whKit', kind:'kitting',    name:'Зона комплектации',   short:'Комплектация',  x:+x0.toFixed(2), z:-1.9, a:0, w:1.8, d:1.0, cost:60000 },
+    { id:'whOut', kind:'finished',   name:'Склад готовой продукции', short:'Готовая продукция', x:+x1.toFixed(2), z:1.6, a:0, w:2.2, d:1.4, cost:90000 }
   ];
 }
-function defaultStock() { return {1:120,2:110,3:15,4:90,5:80,6:70,7:45,8:12,9:60,10:100}; }
+function defaultStock(qty) {
+  const n = Math.max(1, Math.round(qty || TZ_START.planQty));  // запас комплектов под целевой план
+  const st = {}; ops.forEach(o => { st[o[0]] = n; });
+  return st;
+}
 function defaultData() {
   return {
-    product:'VENTO-C',
-    hall:{ length:40, width:22, height:8 },
+    product:TZ_START.product,
+    productName:TZ_START.productName,
+    mode:'demo',
+    unit:'шт.',
+    opDefs:deep(ops),
+    opNames:deep(names),
+    parts:deep(parts),
+    partOps:deep(partOps),
+    hall:{ length:TZ_START.hall.length, width:TZ_START.hall.width, height:TZ_START.hall.height },
     stations:defaultStations(),
     warehouses:defaultWarehouses(),
-    economics:{ takt:120, planShift:240, shiftHours:8, rate:900, margin:3000, logSpeed:1.2, prodSpeed:1.0, heatGreen:5, heatRed:10 },
+    economics:{ planQty:TZ_START.planQty, planMinutes:TZ_START.planMinutes, takt:TZ_TAKT,
+      logistCount:TZ_START.logistCount, logistRate:TZ_START.logistRate,
+      rate:900, margin:3000, logSpeed:1.2, prodSpeed:1.0, heatGreen:5, heatRed:10 },
     improvements:[],
     stock:defaultStock()
   };
@@ -70,10 +136,15 @@ function defaultData() {
 /* ---------- Геометрия ---------- */
 function staticObstacles(hall) {
   const H = { x:hall.length/2, z:hall.width/2 };
-  const list = [-0.75,-0.25,0.25,0.75].map(f => ({ x:Math.round(f*H.x), z:-H.z+2.8, w:0.75, d:0.75, kind:'column' }));
-  list.push({ x:-H.x+4.75, z:-H.z+0.85, w:8.5, d:1.3, kind:'rack' });
-  list.push({ x:-H.x+3.1,  z:H.z-5.9,   w:3.6, d:5.2, kind:'receiving' });
-  list.push({ x:H.x-0.55,  z:H.z-5.0,   w:1.1, d:4.8, kind:'gate' });
+  const list = [];
+  // Крупные стационарные объекты добавляются только если цех достаточно широкий,
+  // чтобы не перекрывать проходы и посты (универсально для любой планировки).
+  if (hall.width >= 12) {
+    [-0.75,-0.25,0.25,0.75].forEach(f => list.push({ x:Math.round(f*H.x), z:-H.z+2.8, w:0.75, d:0.75, kind:'column' }));
+  }
+  if (hall.width >= 14 && hall.length >= 26) list.push({ x:-H.x+4.75, z:-H.z+0.85, w:8.5, d:1.3, kind:'rack' });
+  if (hall.width >= 10 && hall.length >= 22) list.push({ x:-H.x+3.1, z:H.z-5.9, w:3.6, d:5.2, kind:'receiving' });
+  if (hall.width >= 10) list.push({ x:H.x-0.55, z:H.z-5.0, w:1.1, d:4.8, kind:'gate' });
   return list;
 }
 function footprint(o, x, z, a) {
@@ -108,7 +179,7 @@ function findSpot(s, w, d, nx, nz) {
   }
   return null;
 }
-window.AppGeom = { staticObstacles, footprint, overlaps, validate, findSpot };
+window.AppGeom = { staticObstacles, footprint, overlaps, validate, findSpot, stW:ST_W, stD:ST_D };
 
 /* ---------- Расчётное ядро ---------- */
 function spot(st) { return [st.x + Math.sin(st.a)*0.72, st.z + Math.cos(st.a)*0.72]; }
@@ -157,10 +228,15 @@ function computeRoutes(s) {
   return { product, log };
 }
 function computeDerived(s) {
-  const eco = s.economics, takt = eco.takt;
+  const eco = s.economics;
+  /* --- целевой план «N изделий за M минут»: единственный источник такта (сек) --- */
+  const planQty = Math.max(1, Math.round(+eco.planQty || TZ_START.planQty));
+  const planMinutes = Math.max(0.1, +eco.planMinutes || TZ_START.planMinutes);
+  const planSec = planMinutes*60;
+  const takt = planSec/planQty;                       // 10 изделий / 20 мин -> 120 с
   const byOp = {};
   s.stations.forEach(st => { (byOp[st.op] = byOp[st.op] || []).push(st); });
-  const opsInfo = ops.map(o => {
+  const opsInfo = opList(s).map(o => {
     const list = byOp[o[0]] || [];
     const operators = list.reduce((a,st) => a + st.operators, 0);
     const cap = list.reduce((a,st) => a + st.operators/Math.max(1, st.time), 0);
@@ -171,21 +247,47 @@ function computeDerived(s) {
   });
   let bn = null;
   opsInfo.forEach(o => { if (o.eff != null && (!bn || o.eff > bn.eff)) bn = o; });
-  const cycle = bn ? bn.eff : 0;
-  const shiftSec = eco.shiftHours*3600;
-  const output20 = cycle > 0 ? Math.floor(1200/cycle) : 0;
-  const outputShift = cycle > 0 ? Math.floor(shiftSec/cycle) : 0;
   const routes = computeRoutes(s);
+
+  /* --- логистика: несколько логистов сокращают цикл подвоза с падающей отдачей ---
+     Каждый дополнительный логист полезен на 78% (делят один маршрут, нужны передачи/ожидания),
+     поэтому время цикла не стремится к нулю: n=1 -> 100%, n=2 -> 56%, n=3 -> 39%, n=4 -> 30%. */
+  const logistCount = Math.max(1, Math.round(+eco.logistCount || +s.logistCount || 1));
+  const logistRate = Math.max(0, +eco.logistRate || 0);
+  const LOG_K = 0.78;
+  const effLog = 1 + (logistCount - 1)*LOG_K;               // эффективное число логистов
+  const logStops = Math.max(1, routes.log.stops);
+  const logBaseCycle = routes.log.time;                     // цикл одного логиста по всему маршруту
+  const logCycle = logBaseCycle/effLog;                     // параллельная работа n логистов
+  const logWait = logCycle/logStops;                        // интервал подвоза к одному посту, с
+  const opCycle = bn ? bn.eff : 0;
+  const cycle = Math.max(opCycle, logWait);                 // узкое место: посты или подвоз деталей
+  const cycleBy = opCycle > 0 ? (logWait > opCycle + 0.01 ? 'logistics' : 'station') : (logWait > 0 ? 'logistics' : null);
+
+  const shiftSec = planSec;                                      // плановое окно (совместимость ключа)
+  const output20 = cycle > 0 ? Math.floor(planSec/cycle) : 0;     // по узкому месту за плановое окно
+  const outputShift = output20;                                   // совместимость ключа
+  const minutesForPlan = cycle > 0 ? planQty*cycle/60 : 0;        // сколько минут нужно на весь план
   const present = opsInfo.filter(o => o.eff != null);
   const throughput = present.reduce((a,o) => a + o.eff, 0) + routes.product.time;
   const laborContent = present.reduce((a,o) => a + o.eff*o.operators, 0)/3600;
   const laborCost = laborContent*eco.rate;
-  const moveTime = routes.product.time + routes.log.time/4;
+  const moveTime = routes.product.time + logCycle/4;              // перемещение изделия + подвоз (с учётом логистов)
   const moveCost = moveTime/3600*eco.rate;
+  /* оплата логистов за плановое окно -> на изделие: доп. логист повышает себестоимость */
+  const planHours = planSec/3600;
+  const logistShiftCost = logistCount*logistRate*planHours;
+  const logistCost = outputShift > 0 ? logistShiftCost/outputShift : 0;
   const equipTotal = s.stations.reduce((a,st) => a + st.cost, 0) + s.warehouses.reduce((a,w) => a + w.cost, 0);
-  const econ = { laborContent, laborCost, moveTime, moveCost, unitCost:laborCost + moveCost,
+  const econ = { laborContent, laborCost, moveTime, moveCost, logistCost, logistShiftCost,
+    unitCost:laborCost + moveCost + logistCost,
     marginShift:outputShift*eco.margin, equipTotal,
     wip: cycle > 0 ? Math.max(1, Math.round(throughput/cycle)) : 0, throughput };
+  const logistics = { count:logistCount, rate:logistRate, eff:+effLog.toFixed(2),
+    baseCycle:logBaseCycle, cycle:logCycle, wait:logWait, stops:routes.log.stops,
+    limit:cycleBy === 'logistics', saved:Math.max(0, logBaseCycle - logCycle),
+    savedPct:logBaseCycle > 0 ? (1 - 1/effLog)*100 : 0,
+    shiftCost:logistShiftCost, unitCost:logistCost };
   /* очереди НЗП: запуск в темпе такта, накопление перед постами с меньшей мощностью */
   const launch = Math.floor(shiftSec/takt);
   const caps = present.map(o => Math.floor(shiftSec/o.eff));
@@ -194,16 +296,27 @@ function computeDerived(s) {
     const q = Math.max(0, arrival - caps[i]);
     return { op:o.op, queue:q, arrival, cap:caps[i], level: q > 50 ? 'bad' : q > 15 ? 'warn' : 'ok' };
   });
-  /* комплектующие */
+  /* комплектующие: потребность считается от целевого плана */
   const stock = present.map(o => {
     const kits = (s.stock && s.stock[o.op]) || 0;
-    const cov = outputShift > 0 ? kits/outputShift*100 : 100;
-    return { op:o.op, kits, need:outputShift, cov, status: cov < 25 ? 'bad' : cov < 60 ? 'warn' : 'ok' };
+    const cov = planQty > 0 ? kits/planQty*100 : 100;
+    return { op:o.op, kits, need:planQty, cov, status: cov < 25 ? 'bad' : cov < 60 ? 'warn' : 'ok' };
   });
   const stockLimit = stock.length ? Math.min(...stock.map(x => x.kits)) : 0;
+  /* --- сводка по плану «N изделий за M минут» --- */
+  const realOutput = Math.min(outputShift, stockLimit);            // узкое место + комплектующие
+  const planFeasible = cycle > 0 && realOutput >= planQty;
+  const plan = { qty:planQty, minutes:planMinutes, sec:planSec, takt,
+    cycle, capacity:outputShift, real:realOutput, delta:realOutput - planQty,
+    feasible:planFeasible, stockLimited:stockLimit < outputShift,
+    minutesForPlan, minutesPerUnit:cycle/60,
+    lateMinutes:Math.max(0, minutesForPlan - planMinutes) };
   const balance = present.length && cycle > 0 ? present.reduce((a,o) => a + o.eff, 0)/(present.length*cycle)*100 : 0;
   const operatorsTotal = s.stations.reduce((a,st) => a + st.operators, 0);
   const issues = [];
+  if (cycle > 0 && !planFeasible)
+    issues.push({ sev:'bad', title:'План '+planQty+' изделий за '+planMinutes+' мин не выполняется',
+      desc:'Фактический цикл '+Math.round(cycle)+' с против целевого такта '+Math.round(takt*10)/10+' с: за '+planMinutes+' мин выйдет '+realOutput+' изделий, на весь план нужно '+minutesForPlan.toFixed(1)+' мин. Ограничитель — '+(bn?'РМ-'+String(bn.op).padStart(2,'0')+' ('+Math.round(bn.eff)+' с)':'нет постов')+(plan.stockLimited?' · комплектующих на '+stockLimit+' изделий':'')+'.' });
   opsInfo.filter(o => o.status === 'missing').forEach(o =>
     issues.push({ sev:'bad', title:'Операция '+o.op+' не обеспечена постом', desc:'«'+o.name+'» выпала из маршрута. Добавьте РМ или верните удалённый пост.' }));
   present.filter(o => o.status === 'bad').forEach(o =>
@@ -211,9 +324,9 @@ function computeDerived(s) {
   present.filter(o => o.status === 'warn').forEach(o =>
     issues.push({ sev:'warn', title:'Высокая загрузка операции '+o.op+' · '+Math.round(o.load)+'%', desc:Math.round(o.eff)+' с — более 80% такта. Резерв потока минимален.' }));
   queues.filter(q => q.level !== 'ok').forEach(q =>
-    issues.push({ sev:q.level === 'bad' ? 'bad' : 'warn', title:'Очередь НЗП перед РМ-'+String(q.op).padStart(2,'0')+': +'+q.queue+' шт./смену', desc:'Пост принимает '+q.arrival+' изделий, обрабатывает '+q.cap+'. Незавершённое производство копится на переходе.' }));
+    issues.push({ sev:q.level === 'bad' ? 'bad' : 'warn', title:'Очередь НЗП перед РМ-'+String(q.op).padStart(2,'0')+': +'+q.queue+' '+prodUnit(s)+' за план', desc:'Пост принимает '+q.arrival+' '+prodUnit(s)+', обрабатывает '+q.cap+'. Незавершённое производство копится на переходе.' }));
   stock.filter(x => x.status === 'bad').forEach(x =>
-    issues.push({ sev:'bad', title:'Дефицит комплектующих на операции '+x.op, desc:x.kits+' комплектов при потребности '+x.need+' на смену ('+Math.round(x.cov)+'% покрытия). Выпуск будет остановлен.' }));
+    issues.push({ sev:'bad', title:'Дефицит комплектующих на операции '+x.op, desc:x.kits+' комплектов при потребности '+x.need+' на план ('+Math.round(x.cov)+'% покрытия). Выпуск будет остановлен.' }));
   const redP = routes.product.segs.filter(x => x.level === 'bad').length;
   const redL = routes.log.segs.filter(x => x.level === 'bad').length;
   if (redP + redL > 0) issues.push({ sev:'warn', title:'Длинные участки маршрутов: '+(redP+redL), desc:'Изделие: '+redP+' уч., логист: '+redL+' уч. длиннее '+eco.heatRed+' м. Сблизьте посты или перенесите склады.' });
@@ -223,12 +336,20 @@ function computeDerived(s) {
   }
   if (routes.log.segs.length && routes.log.segs[0].len > eco.heatRed)
     issues.push({ sev:'info', title:'Склад комплектующих далеко от начала линии', desc:'Первый участок снабжения '+routes.log.segs[0].len.toFixed(1)+' м.' });
-  return { ops:opsInfo, bottleneck:bn, cycle, output20, outputShift, shiftSec, routes, econ, issues,
-    queues, stock, stockLimit, balance, operatorsTotal, launch,
-    fulfillment: eco.planShift > 0 ? outputShift/eco.planShift*100 : 0 };
+  if (cycleBy === 'logistics')
+    issues.push({ sev:'warn', title:'Подвоз деталей ограничивает поток: интервал '+Math.round(logWait)+' с на пост',
+      desc:'Логистов: '+logistCount+'. Интервал подвоза больше цикла постов '+Math.round(opCycle)+' с — посты ждут комплектующие. Каждый следующий логист сокращает цикл подвоза примерно на '+Math.round(LOG_K*100)+'%.' });
+  else if (logistCount > 1)
+    issues.push({ sev:'info', title:'Логистов: '+logistCount+' · подвоз '+Math.round(logWait)+' с на пост',
+      desc:'Цикл логиста '+Math.round(logCycle)+' с вместо '+Math.round(logBaseCycle)+' с (−'+Math.round(logistics.savedPct)+'%). Оплата труда: '+Math.round(logistShiftCost)+' ₽ за план (+'+fmt(Math.round(logistCost))+' ₽/изд. к себестоимости).' });
+  return { ops:opsInfo, bottleneck:bn, cycle, cycleBy, output20, outputShift, shiftSec, routes, econ, issues, plan, takt,
+    logistics, queues, stock, stockLimit, balance, operatorsTotal, launch,
+    fulfillment: planQty > 0 ? realOutput/planQty*100 : 0 };
 }
 function cloneData(s) {
-  return deep({ product:s.product, hall:s.hall, stations:s.stations, warehouses:s.warehouses,
+  return deep({ product:s.product, productName:s.productName, mode:s.mode, unit:s.unit,
+    opDefs:s.opDefs || ops, opNames:s.opNames || names, parts:s.parts || [], partOps:s.partOps || {},
+    hall:s.hall, stations:s.stations, warehouses:s.warehouses,
     economics:s.economics, improvements:s.improvements || [], stock:s.stock || defaultStock() });
 }
 function predict(mut) { const c = cloneData(AppState); mut(c); return computeDerived(c); }
@@ -250,13 +371,33 @@ window.AppCalc = { computeDerived, computeRoutes, spot, whFront, hop, buildPath,
 
 /* ---------- Единое реактивное состояние + контекст сценария ---------- */
 const AppState = window.AppState = Object.assign(defaultData(), {
-  ui:{ layout:'current', edit:true, showProduct:true, showLog:true, heatmap:false, labels:true, shadows:true, selected:null },
+  ui:{ layout:'current', edit:true, showProduct:true, showLog:true, heatmap:false, labels:true, shadows:true, decor:true, selected:null },
   context:{ id:null, name:'AS-IS · базовый', dirty:false },
   scenarios:[],
   derived:null,
   _subs:[],
   subscribe(fn){ this._subs.push(fn); return () => { this._subs = this._subs.filter(f => f !== fn); }; },
   recalc(){
+    /* План «N изделий за M минут» — единственный источник такта */
+    const eco = this.economics || (this.economics = {});
+    eco.planQty = clamp(Math.round(+eco.planQty || TZ_START.planQty), 1, 100000);
+    eco.planMinutes = clamp(+eco.planMinutes || TZ_START.planMinutes, 0.5, 10080);
+    eco.takt = +(eco.planMinutes*60/eco.planQty).toFixed(2);
+    /* Логисты: число и ставка. Единый источник — economics.logistCount, зеркалим в AppState.logistCount */
+    eco.logistCount = clamp(Math.round(+eco.logistCount || +this.logistCount || TZ_START.logistCount), 1, 8);
+    eco.logistRate = Math.max(0, +eco.logistRate || 0);
+    this.logistCount = eco.logistCount;
+    /* Универсальный конструктор: справочник операций, единица выпуска, режим */
+    if (!Array.isArray(this.opDefs) || !this.opDefs.length) this.opDefs = deep(ops);
+    this.opDefs = this.opDefs.slice(0, MAX_OPS).map((d, i) => [
+      i + 1,
+      String((d && d[1]) || ('Операция ' + (i + 1))).slice(0, 80),
+      clamp(Math.round(+(d && d[2]) || 30), 1, 3600),
+      String((d && d[3]) || '').slice(0, 240)
+    ]);
+    if (!this.opNames || typeof this.opNames !== 'object') this.opNames = {};
+    this.unit = UNIT_LIST.indexOf(this.unit) >= 0 ? this.unit : 'шт.';
+    this.mode = this.mode === 'free' ? 'free' : 'demo';
     const seen = {};
     this.stations.forEach(st => {
       const k = seen[st.op] || 0; seen[st.op] = k+1;
@@ -282,6 +423,21 @@ const AppState = window.AppState = Object.assign(defaultData(), {
 const ASIS_DATA = defaultData();
 const ASIS = computeDerived(ASIS_DATA);
 window.ASIS_DATA = ASIS_DATA; window.ASIS = ASIS;
+/* Базовый AS-IS пересобирается при правке справочника операций/единиц:
+   планировка и расстановка остаются демо-примером, а нормативы и названия — текущие. */
+function refreshBaseline() {
+  ASIS_DATA.opDefs = deep(AppState.opDefs);
+  ASIS_DATA.opNames = deep(AppState.opNames || {});
+  ASIS_DATA.parts = deep(AppState.parts || []);
+  ASIS_DATA.partOps = deep(AppState.partOps || {});
+  ASIS_DATA.unit = AppState.unit; ASIS_DATA.mode = AppState.mode;
+  ASIS_DATA.product = AppState.product; ASIS_DATA.productName = AppState.productName;
+  ASIS_DATA.stations.forEach(st => { st.time = opDef(AppState, st.op)[2]; });
+  Object.assign(ASIS_DATA.economics, { planQty:AppState.economics.planQty, planMinutes:AppState.economics.planMinutes,
+    logistCount:AppState.economics.logistCount, logistRate:AppState.economics.logistRate });
+  Object.assign(ASIS, computeDerived(ASIS_DATA));
+}
+window.AppRefreshBaseline = refreshBaseline;
 
 /* ---------- Финансовая модель ---------- */
 const AppFinance = window.AppFinance = {
@@ -311,7 +467,13 @@ const AppFinance = window.AppFinance = {
     const addOutput = after.outputShift - before.outputShift;
     const monthlyEffect = (addOutput*data.economics.margin + savingsPerUnit*after.outputShift)*SHIFTS_PER_MONTH;
     const paybackMonths = monthlyEffect > 0 && invest.total > 0 ? invest.total/monthlyEffect : (invest.total === 0 ? 0 : null);
+    /* логистика: изменение оплаты труда логистов уже входит в себестоимость (savingsPerUnit) */
+    const logistShiftDelta = after.econ.logistShiftCost - before.econ.logistShiftCost;
+    const logistUnitDelta = after.econ.logistCost - before.econ.logistCost;
     return { before, after, invest, savingsPerUnit, addOutput, monthlyEffect, paybackMonths,
+      logistsBefore: before.logistics ? before.logistics.count : 1,
+      logistsAfter: after.logistics ? after.logistics.count : 1,
+      logistShiftDelta, logistUnitDelta, logistMonthDelta: logistShiftDelta*SHIFTS_PER_MONTH,
       marginShiftDelta: after.econ.marginShift - before.econ.marginShift };
   },
   paybackText(m){
@@ -328,7 +490,7 @@ function schedulePersist() {
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     try {
-      localStorage.setItem(LS_MODEL, JSON.stringify({ data:cloneData(AppState), context:AppState.context, ui:{ layout:AppState.ui.layout } }));
+      localStorage.setItem(LS_MODEL, JSON.stringify({ data:cloneData(AppState), context:AppState.context, ui:{ layout:AppState.ui.layout, decor:AppState.ui.decor } }));
       localStorage.setItem(LS_SCN, JSON.stringify(AppState.scenarios));
     } catch(e){}
   }, 400);
@@ -348,6 +510,13 @@ function loadModel() {
     if (!m || !m.data || !Array.isArray(m.data.stations)) return;
     const d = m.data;
     AppState.product = d.product || AppState.product;
+    AppState.productName = d.productName || AppState.productName;
+    if (d.mode) AppState.mode = d.mode === 'free' ? 'free' : 'demo';
+    if (UNIT_LIST.indexOf(d.unit) >= 0) AppState.unit = d.unit;
+    if (Array.isArray(d.opDefs) && d.opDefs.length) AppState.opDefs = deep(d.opDefs).slice(0, MAX_OPS);
+    if (d.opNames && typeof d.opNames === 'object') AppState.opNames = Object.assign({}, d.opNames);
+    if (Array.isArray(d.parts)) AppState.parts = d.parts;
+    if (d.partOps && typeof d.partOps === 'object') AppState.partOps = d.partOps;
     AppState.hall = Object.assign(AppState.hall, d.hall || {});
     AppState.economics = Object.assign(AppState.economics, d.economics || {});
     AppState.stations = d.stations.filter(st => st && st.op >= 1 && st.op <= 10);
@@ -356,17 +525,26 @@ function loadModel() {
     AppState.stock = Object.assign(defaultStock(), d.stock || {});
     if (m.context) AppState.context = m.context;
     if (m.ui && m.ui.layout) AppState.ui.layout = m.ui.layout;
+    if (m.ui && m.ui.decor != null) AppState.ui.decor = m.ui.decor !== false;
     if (AppState.context.id && !AppState.scenarios.find(x => x.id === AppState.context.id))
       AppState.context = { id:null, name:'Рабочая копия AS-IS', dirty:true };
   } catch(e){ console.warn('Модель не загружена', e); }
 }
 function loadDataIntoState(d, context) {
   AppState.commit(s => {
-    s.product = d.product; s.hall = deep(d.hall); s.stations = deep(d.stations);
+    s.product = d.product; s.productName = d.productName || s.productName;
+    if (d.mode) s.mode = d.mode === 'free' ? 'free' : 'demo';
+    if (UNIT_LIST.indexOf(d.unit) >= 0) s.unit = d.unit;
+    if (Array.isArray(d.opDefs) && d.opDefs.length) s.opDefs = deep(d.opDefs).slice(0, MAX_OPS);
+    if (d.opNames && typeof d.opNames === 'object') s.opNames = Object.assign({}, d.opNames);
+    if (Array.isArray(d.parts)) s.parts = d.parts;
+    if (d.partOps && typeof d.partOps === 'object') s.partOps = d.partOps;
+    s.hall = deep(d.hall); s.stations = deep(d.stations);
     s.warehouses = deep(d.warehouses); s.economics = Object.assign({}, d.economics);
     s.improvements = deep(d.improvements || []); s.stock = Object.assign({}, d.stock || defaultStock());
     s.ui.selected = null;
   }, 'geometry');
+  refreshBaseline();
   AppState.context = context;
   schedulePersist();
 }
@@ -409,54 +587,149 @@ function issuesHTML(issues) {
   return issues.map(x => '<div class="issue '+x.sev+'"><h4>'+esc(x.title)+'</h4><p>'+esc(x.desc)+'</p></div>').join('');
 }
 function finCardsHTML(fin) {
-  const pb = AppFinance.paybackText(fin.paybackMonths);
+  const pb = AppFinance.paybackText(fin.paybackMonths), u = prodUnit(AppState);
   return '<div class="fin-card"><small>Стоимость изменений</small><b>'+fmt(fin.invest.ledgerTotal)+' ₽</b><em>улучшения: оснастка + установка + организация</em></div>'+
     '<div class="fin-card"><small>Доп. инвестиции в РМ</small><b>'+fmt(fin.invest.stationTotal)+' ₽</b><em>'+fin.invest.extraStations+' новых постов · оборудование + 15% + 25 000 ₽</em></div>'+
-    '<div class="fin-card"><small>Экономия себестоимости</small><b style="color:'+(fin.savingsPerUnit>=0?'var(--green)':'var(--bad)')+'">'+(fin.savingsPerUnit>=0?'−':'+')+fmt(Math.abs(fin.savingsPerUnit))+' ₽/изд.</b><em>'+fmt(fin.before.econ.unitCost)+' → '+fmt(fin.after.econ.unitCost)+' ₽</em></div>'+
-    '<div class="fin-card"><small>Дополнительный выпуск</small><b style="color:'+(fin.addOutput>=0?'var(--green)':'var(--bad)')+'">'+(fin.addOutput>=0?'+':'')+fin.addOutput+' шт./смена</b><em>'+fin.before.outputShift+' → '+fin.after.outputShift+' шт.</em></div>'+
-    '<div class="fin-card"><small>Маржинальный эффект</small><b>'+fmt(fin.monthlyEffect)+' ₽/мес</b><em>Δвыпуск × маржа + экономия × выпуск · 22 смены</em></div>'+
+    '<div class="fin-card"><small>Экономия себестоимости</small><b style="color:'+(fin.savingsPerUnit>=0?'var(--green)':'var(--bad)')+'">'+(fin.savingsPerUnit>=0?'−':'+')+fmt(Math.abs(fin.savingsPerUnit))+' ₽/'+u+'</b><em>'+fmt(fin.before.econ.unitCost)+' → '+fmt(fin.after.econ.unitCost)+' ₽</em></div>'+
+    '<div class="fin-card"><small>Дополнительный выпуск</small><b style="color:'+(fin.addOutput>=0?'var(--green)':'var(--bad)')+'">'+(fin.addOutput>=0?'+':'')+fin.addOutput+' '+u+'/план</b><em>'+fin.before.outputShift+' → '+fin.after.outputShift+' '+u+'</em></div>'+
+    '<div class="fin-card"><small>Маржинальный эффект</small><b>'+fmt(fin.monthlyEffect)+' ₽/мес</b><em>Δвыпуск × маржа + экономия × выпуск · 22 плановых окна</em></div>'+
     '<div class="fin-card"><small>Срок окупаемости</small><b style="color:var(--amber)">'+pb+'</b><em>инвестиции '+fmt(fin.invest.total)+' ₽ / эффект</em></div>';
 }
 window.AppFinCards = finCardsHTML;
 
+/* ---------- План «N изделий за M минут»: ввод и сводка ---------- */
+const PLAN_SCOPES = ['Home','An','Set'];
+const fmtTakt = v => (Math.round(v*10)/10).toLocaleString('ru-RU');
+const fmtMin = v => (Math.round(v*10)/10).toLocaleString('ru-RU');
+
+function syncPlanInputs() {
+  const e = AppState.economics;
+  PLAN_SCOPES.forEach(sc => {
+    [['planQty', e.planQty], ['planMin', e.planMinutes]].forEach(([pre, v]) => {
+      const el = $(pre + sc);
+      if (el) el.value = v;
+    });
+    const t = $('planTakt' + sc);
+    if (t) t.textContent = 'такт ' + fmtTakt(e.takt) + ' с';
+  });
+}
+function bindPlanInputs() {
+  PLAN_SCOPES.forEach(sc => {
+    const q = $('planQty' + sc), m = $('planMin' + sc);
+    if (!q || !m) return;
+    const apply = () => App.setPlan(+q.value, +m.value);
+    const live = () => { const t = $('planTakt' + sc);
+      if (t) t.textContent = 'такт ' + fmtTakt(Math.max(1, +m.value || 20)*60/Math.max(1, +q.value || 10)) + ' с'; };
+    q.addEventListener('input', live); m.addEventListener('input', live);
+    q.addEventListener('change', apply); m.addEventListener('change', apply);
+  });
+}
+/* Сводка: успевает ли цех, сколько реально выйдет и сколько минут нужно на весь план */
+function planSummaryHTML(compact) {
+  const d = AppState.derived, p = d.plan || {}, bn = d.bottleneck, u = prodUnit(AppState);
+  if (!p.qty) return '<p style="color:var(--ink3)">Нет постов — план рассчитать нельзя.</p>';
+  const pct = Math.max(0, Math.min(100, p.real/p.qty*100));
+  const col = p.feasible ? 'var(--green)' : 'var(--bad)';
+  const bnTxt = bn ? 'РМ-' + String(bn.op).padStart(2,'0') + ' · ' + Math.round(bn.eff) + ' с' : 'нет постов';
+  let html =
+    '<div class="verdict ' + (p.feasible ? 'ok' : 'bad') + '">' +
+      '<div class="vbig" style="color:' + col + '">' + (p.feasible ? '✓' : '✕') + '</div>' +
+      '<div style="flex:1;min-width:230px">' +
+        '<h4>' + (p.feasible
+          ? 'Цех успевает: ' + p.qty + ' ' + u + ' за ' + fmtMin(p.minutes) + ' мин'
+          : 'Цех не успевает: ' + p.real + ' из ' + p.qty + ' ' + u + ' за ' + fmtMin(p.minutes) + ' мин') + '</h4>' +
+        '<p>Фактический такт <b style="color:' + col + '">' + Math.round(d.cycle) + ' с</b> против целевого <b>' + fmtTakt(p.takt) + ' с</b> · ' +
+          'узкое место: <b>' + bnTxt + '</b>' + (p.stockLimited ? ' · комплектующих на ' + p.stockLimit + ' ' + u : '') + '</p>' +
+      '</div><span class="tag calc">РАСЧЁТ</span></div>' +
+    '<div class="progress" style="height:12px"><i style="width:' + pct + '%;' + (p.feasible ? '' : 'background:linear-gradient(90deg,#a83246,var(--bad));') + '"></i></div>' +
+    '<div class="fc-res">' +
+      '<div><small>Реально выйдет за ' + fmtMin(p.minutes) + ' мин</small><b style="color:' + col + '">' + p.real + ' ' + u + '</b></div>' +
+      '<div><small>Целевой план</small><b>' + p.qty + ' ' + u + ' · такт ' + fmtTakt(p.takt) + ' с</b></div>' +
+      '<div><small>Нужно минут на весь план</small><b style="color:' + (p.feasible ? 'var(--green)' : 'var(--amber)') + '">' + fmtMin(p.minutesForPlan) + ' мин</b></div>' +
+      '<div><small>' + (p.delta >= 0 ? 'Резерв сверх плана' : 'Недовыпуск') + '</small><b style="color:' + (p.delta >= 0 ? 'var(--green)' : 'var(--bad)') + '">' + (p.delta >= 0 ? '+' + p.delta : String(-p.delta)) + ' ' + u + '</b></div>' +
+    '</div>';
+  if (compact) return html;
+  const notes = [];
+  if (!p.feasible && bn) notes.push('Чтобы уложиться в ' + fmtMin(p.minutes) + ' мин, цикл линии должен быть ≤ ' + fmtTakt(p.takt) + ' с. Сейчас ограничивает РМ-' + String(bn.op).padStart(2,'0') + ' (' + Math.round(bn.eff) + ' с) — добавьте оператора, параллельный пост или улучшение операции.');
+  if (p.stockLimited) notes.push('Комплектующих хватает на ' + p.stockLimit + ' ' + u + ' — пополните запасы в разделе «Аналитика → Контроль комплектующих».');
+  if (p.feasible && p.delta > 0) notes.push('Есть резерв ' + p.delta + ' ' + u + ': план можно увеличить или сократить окно до ' + fmtMin(p.qty*Math.round(d.cycle)/60) + ' мин.');
+  if (!notes.length) notes.push('План сбалансирован: мощность линии и запас комплектующих покрывают ' + p.qty + ' ' + u + ' за ' + fmtMin(p.minutes) + ' мин.');
+  html += '<ul class="lack-list" style="margin-top:4px">' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>';
+  return html;
+}
+window.AppPlan = { summary:planSummaryHTML, sync:syncPlanInputs, fmtTakt };
+
+/* ---------- Логисты: счётчик «Логисты: [ − ] N [ + ]» (Настройки, What-if) ---------- */
+function syncLogistInputs() {
+  const e = AppState.economics, n = e.logistCount || 1, lg = AppState.derived && AppState.derived.logistics;
+  ['Set','Wf','An'].forEach(sc => { const el = $('logistVal' + sc); if (el) el.textContent = n; });
+  const rate = $('setLogistRate');
+  if (rate && document.activeElement !== rate) rate.value = e.logistRate || 0;
+  const hint = $('logistHintSet');
+  if (hint) hint.textContent = lg
+    ? n + ' чел. · цикл подвоза ' + Math.round(lg.cycle) + ' с · оплата ' + fmt(Math.round(lg.shiftCost)) + ' ₽/план'
+    : n + ' чел.';
+}
+window.AppLogist = { sync:syncLogistInputs };
+
+/* ---------- Режим модели и единица выпуска ---------- */
+function syncModelInputs() {
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === AppState.mode));
+  ['setUnit','unitSel'].forEach(id => {
+    const sel = $(id);
+    if (!sel) return;
+    if (!sel.options.length) sel.innerHTML = UNIT_LIST.map(u => '<option value="'+u+'">'+u+'</option>').join('');
+    if (sel.value !== AppState.unit) sel.value = AppState.unit;
+  });
+  const mc = $('modeChip');
+  if (mc) {
+    mc.textContent = AppState.mode === 'free' ? 'СВОБОДНЫЙ КОНСТРУКТОР' : 'ДЕМО-ПРИМЕР';
+    mc.className = 'tag ' + (AppState.mode === 'free' ? 'calc' : 'fact');
+  }
+  const st = $('shopTitle');
+  if (st) st.textContent = '3D-цех · ' + (AppState.productName || AppState.product || 'цифровой двойник участка');
+}
+
 /* ---------- Главная ---------- */
 function renderHome() {
-  const d = AppState.derived, eco = AppState.economics, bn = d.bottleneck;
+  const d = AppState.derived, eco = AppState.economics, bn = d.bottleneck, p = d.plan, u = prodUnit(AppState);
   $('kpiHome').innerHTML =
-    '<div class="kpi" style="--kc:var(--cyan)"><small>Выпуск за смену <span class="tag calc">РАСЧЁТ</span></small><b>'+d.outputShift+' <span class="u">шт. / '+eco.shiftHours+' ч</span></b>'+deltaEm(d.outputShift, ASIS.outputShift, 'шт.', false)+'</div>'+
-    '<div class="kpi" style="--kc:var(--amber)"><small>Такт / цикл</small><b>'+Math.round(d.cycle)+' <span class="u">с</span></b><em class="'+(d.cycle>eco.takt?'down':'up')+'">такт '+eco.takt+' с · за 20 мин: '+d.output20+' шт.</em></div>'+
-    '<div class="kpi" style="--kc:var(--bad)"><small>Узкое место <span class="tag calc">РАСЧЁТ</span></small><b>'+(bn?'РМ-'+String(bn.op).padStart(2,'0'):'—')+'</b><em class="'+(bn&&bn.eff>eco.takt?'down':'flat')+'">'+(bn?Math.round(bn.eff)+' с · загрузка '+Math.round(bn.load)+'%':'нет постов')+'</em></div>'+
-    '<div class="kpi" style="--kc:var(--green)"><small>Маршрут изделия</small><b>'+d.routes.product.len.toFixed(1)+' <span class="u">м</span></b>'+deltaEm(d.routes.product.len, ASIS.routes.product.len, 'м', true)+'</div>'+
+    '<div class="kpi" style="--kc:'+(p.feasible?'var(--green)':'var(--bad)')+'"><small>План: '+p.qty+' '+u+' за '+fmtMin(p.minutes)+' мин <span class="tag calc">РАСЧЁТ</span></small><b>'+p.real+' <span class="u">'+u+' выйдет</span></b><em class="'+(p.feasible?'up':'down')+'">'+(p.feasible?'✓ план выполняется':'✕ недовыпуск '+Math.max(0,-p.delta)+' '+u)+'</em></div>'+
+    '<div class="kpi" style="--kc:var(--amber)"><small>Такт / цикл</small><b>'+Math.round(d.cycle)+' <span class="u">с</span></b><em class="'+(d.cycle>p.takt?'down':'up')+'">целевой такт '+fmtTakt(p.takt)+' с · нужно '+fmtMin(p.minutesForPlan)+' мин на план</em></div>'+
+    '<div class="kpi" style="--kc:var(--bad)"><small>Узкое место <span class="tag calc">РАСЧЁТ</span></small><b>'+(bn?'РМ-'+String(bn.op).padStart(2,'0'):'—')+'</b><em class="'+(bn&&bn.eff>p.takt?'down':'flat')+'">'+(bn?Math.round(bn.eff)+' с · загрузка '+Math.round(bn.load)+'%':'нет постов')+'</em></div>'+
+    '<div class="kpi" style="--kc:var(--green)"><small>Маршрут продукции</small><b>'+d.routes.product.len.toFixed(1)+' <span class="u">м</span></b>'+deltaEm(d.routes.product.len, ASIS.routes.product.len, 'м', true)+'</div>'+
     '<div class="kpi" style="--kc:var(--violet)"><small>НЗП в потоке <span class="tag calc">РАСЧЁТ</span></small><b>'+d.econ.wip+' <span class="u">ед.</span></b><em class="flat">баланс линии '+Math.round(d.balance)+'%</em></div>'+
-    '<div class="kpi" style="--kc:var(--cyan)"><small>Маржа за смену <span class="tag calc">РАСЧЁТ</span></small><b>'+fmt(d.econ.marginShift)+' <span class="u">₽</span></b>'+deltaEm(d.econ.marginShift, ASIS.econ.marginShift, '₽', false)+'</div>';
+    '<div class="kpi" style="--kc:var(--cyan)"><small>Маржа за план <span class="tag calc">РАСЧЁТ</span></small><b>'+fmt(d.econ.marginShift)+' <span class="u">₽</span></b>'+deltaEm(d.econ.marginShift, ASIS.econ.marginShift, '₽', false)+'</div>';
   $('homeStations').innerHTML = AppState.stations.map(st => {
     const o = d.ops[st.op-1];
-    return '<div class="station" onclick="App.focusStation(\''+st.id+'\')"><div><b>РМ-'+st.code+' · '+esc(names[st.op])+'</b><small>X '+st.x.toFixed(1)+' / Z '+st.z.toFixed(1)+' · '+st.operators+' оп. · '+st.time+' с</small></div><span class="sp"></span><span class="state '+o.status+'">'+STATUS_TXT[o.status]+'</span></div>';
+    return '<div class="station" onclick="App.focusStation(\''+st.id+'\')"><div><b>РМ-'+st.code+' · '+esc(st.title || opShort(AppState, st.op))+'</b><small>X '+st.x.toFixed(1)+' / Z '+st.z.toFixed(1)+' · '+st.operators+' оп. · '+st.time+' с</small></div><span class="sp"></span><span class="state '+o.status+'">'+STATUS_TXT[o.status]+'</span></div>';
   }).join('') || '<p style="color:var(--ink3)">Нет рабочих мест.</p>';
-  $('homeBars').innerHTML = barsHTML(d.ops, eco.takt);
+  $('homeBars').innerHTML = barsHTML(d.ops, p.takt);
   $('homeAlerts').innerHTML = issuesHTML(d.issues.slice(0,3));
   const fin = AppFinance.compute(AppState);
   $('finHome').innerHTML = finCardsHTML(fin);
-  const pct = Math.min(100, d.fulfillment);
-  const real = Math.min(d.outputShift, d.stockLimit);
-  $('fcHome').innerHTML =
-    '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px">'+
-    '<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)"><span>Реальный выпуск с учётом комплектующих: <b style="color:var(--ink)">'+real+'</b> / план '+eco.planShift+'</span><b style="font-family:var(--mono);color:'+(real>=eco.planShift?'var(--green)':'var(--bad)')+'">'+Math.round(real/eco.planShift*100)+'%</b></div>'+
-    '<div class="progress" style="height:12px"><i style="width:'+Math.min(100,real/eco.planShift*100)+'%;'+(real<eco.planShift?'background:linear-gradient(90deg,#a83246,var(--bad))':'')+'"></i></div></div>'+
-    '<div class="chips"><span>Задержка: '+(bn?'РМ-'+String(bn.op).padStart(2,'0')+' · '+Math.round(bn.eff)+' с':'—')+'</span><span>Лимит комплектующих: '+d.stockLimit+' компл.</span><span>Операторов: '+d.operatorsTotal+'</span></div></div>';
+  $('fcHome').innerHTML = planSummaryHTML();
+  const pset = $('planSetSummary');
+  if (pset) pset.innerHTML = planSummaryHTML(true) + (AppState.mode === 'free'
+    ? '<p class="model-note">Режим «Своё производство»: переименуйте операции и рабочие места в таблице маршрута (3D-цех), выберите единицу выпуска и добавьте свои улучшения в «Оптимизации». Модель выгружается и загружается в JSON.</p>'
+    : '<p class="model-note">Стартовая позиция — данные ТЗ «Фабрика процессов» (папка danniieTZ): изделие «' + esc(AppState.productName || TZ_START.productName) + '», ' + TZ_START.parts + ' комплектующих, ' + TZ_START.operators + ' операторов, ' + TZ_START.planQty + ' ' + u + ' за ' + TZ_START.planMinutes + ' минут (такт ' + fmtTakt(TZ_TAKT) + ' с), цех ' + AppState.hall.length + ' × ' + AppState.hall.width + ' м. Режим «Своё производство» в Настройках — свободный конструктор.</p>');
 }
 
 /* ---------- 3D-цех: планирование + оборудование ---------- */
 function renderShopMerged() {
-  const d = AppState.derived, eco = AppState.economics;
-  $('planSummary').textContent = AppState.stations.length+' РМ · маршрут '+d.routes.product.len.toFixed(1)+' м · '+d.operatorsTotal+' операторов';
+  const d = AppState.derived, eco = AppState.economics, u = prodUnit(AppState);
+  $('planSummary').textContent = AppState.stations.length+' РМ · маршрут '+d.routes.product.len.toFixed(1)+' м · '+d.operatorsTotal+' операторов · '+u;
   $('planRows').innerHTML = d.ops.map(o => {
     const st = AppState.stations.find(s => s.op === o.op);
     const dv = o.eff == null ? null : Math.round(o.eff - eco.takt);
-    return '<tr><td class="num">'+o.op+'</td><td>'+esc(o.name)+'</td><td class="num">'+o.norm+' с</td><td class="num">'+(o.operators||'—')+'</td>'+
+    return '<tr><td class="num">'+o.op+'</td>'+
+      '<td><input class="inl" value="'+esc(o.name)+'" title="Название операции — можно изменить" onchange="App.setOpName('+o.op+',this.value)"></td>'+
+      '<td class="num"><input class="inl num" type="number" min="1" max="3600" step="1" value="'+o.norm+'" title="Норматив операции, с" onchange="App.setOpTime('+o.op+',this.value)"> с</td>'+
+      '<td class="num">'+(o.operators||'—')+'</td>'+
       '<td class="num"><b>'+(o.eff==null?'—':Math.round(o.eff)+' с')+'</b></td>'+
       '<td class="num" style="color:'+(dv==null?'var(--violet)':dv>0?'var(--bad)':'var(--green)')+'">'+(dv==null?'нет поста':(dv>0?'+':'')+dv+' с')+'</td>'+
-      '<td class="num">'+(st?st.x.toFixed(1)+' / '+st.z.toFixed(1):'—')+'</td>'+
+      '<td>'+(st?'<input class="inl" value="'+esc(st.title||'')+'" placeholder="РМ-'+st.code+'" title="Своё название рабочего места" onchange="App.setStationTitle(\''+st.id+'\',this.value)">':'—')+'</td>'+
+      '<td class="num" style="color:var(--ink3)">'+(st?st.x.toFixed(1)+' / '+st.z.toFixed(1):'—')+'</td>'+
       '<td><span class="state '+o.status+'">'+STATUS_TXT[o.status]+'</span></td>'+
       '<td>'+(st?'<button class="btn sm ghost" onclick="App.focusStation(\''+st.id+'\')">→ 3D</button>':'')+'</td></tr>';
   }).join('');
@@ -464,9 +737,12 @@ function renderShopMerged() {
     const o = d.ops[st.op-1];
     const load = o.eff == null ? 0 : Math.round(o.load);
     const tag = o.status === 'bad' ? 'red' : o.status === 'warn' ? 'warn' : 'green';
-    return '<div class="eq-card"><div style="display:flex;align-items:start;gap:8px"><div style="flex:1"><h4>РМ-'+st.code+'</h4><span class="op">'+esc(ops[st.op-1][1])+'</span></div><span class="tag '+tag+'">'+load+'%</span></div>'+
+    return '<div class="eq-card"><div style="display:flex;align-items:start;gap:8px"><div style="flex:1"><h4>РМ-'+st.code+'</h4><span class="op">'+esc(opName(AppState, st.op))+'</span></div><span class="tag '+tag+'">'+load+'%</span></div>'+
       '<div class="progress"><i style="width:'+Math.min(100,load)+'%;'+(o.status==='bad'?'background:linear-gradient(90deg,#a83246,var(--bad))':'')+'"></i></div>'+
+      '<div class="row"><span>Название РМ</span></div>'+
+      '<input class="inl" value="'+esc(st.title||'')+'" placeholder="РМ-'+st.code+(st.operators>1?' · параллельный пост':'')+'" title="Своё название рабочего места" onchange="App.setStationTitle(\''+st.id+'\',this.value)">'+
       '<div class="row"><span>Операторы</span><span class="sp"></span><span class="stepper"><button onclick="App.opAdj(\''+st.id+'\',-1)">−</button><b>'+st.operators+'</b><button onclick="App.opAdj(\''+st.id+'\',1)">+</button></span></div>'+
+      '<div class="row"><span>Время, с</span><span class="sp"></span><input type="number" min="1" max="3600" value="'+st.time+'" onchange="App.setStationTime(\''+st.id+'\',this.value)"></div>'+
       '<div class="row"><span>Стоимость, ₽</span><span class="sp"></span><input type="number" value="'+st.cost+'" min="0" step="5000" onchange="App.setCost(\''+st.id+'\',this.value)"></div>'+
       '<div class="row"><span class="num" style="color:var(--ink3)">X '+st.x.toFixed(1)+' · Z '+st.z.toFixed(1)+'</span><span class="sp"></span><button class="btn sm" onclick="App.focusStation(\''+st.id+'\')">⬢ В 3D</button></div></div>';
   }).join('');
@@ -476,10 +752,10 @@ function renderShopMerged() {
 function renderAnalytics() {
   const d = AppState.derived, eco = AppState.economics;
   $('anKpis').innerHTML =
-    '<div class="kpi" style="--kc:var(--cyan)"><small>Маршрут изделия <span class="tag calc">РАСЧЁТ</span></small><b>'+d.routes.product.len.toFixed(1)+' <span class="u">м</span></b><em class="flat">'+Math.round(d.routes.product.time)+' с · крюк '+Math.round(d.routes.product.loss)+' с</em></div>'+
-    '<div class="kpi" style="--kc:var(--amber)"><small>Цикл логиста</small><b>'+d.routes.log.len.toFixed(1)+' <span class="u">м</span></b><em class="flat">'+Math.round(d.routes.log.time)+' с · '+d.routes.log.stops+' точек</em></div>'+
-    '<div class="kpi" style="--kc:var(--violet)"><small>Себестоимость обработки</small><b>'+fmt(d.econ.unitCost)+' <span class="u">₽/изд.</span></b><em class="flat">труд '+fmt(d.econ.laborCost)+' + перемещ. '+fmt(d.econ.moveCost)+'</em></div>'+
-    '<div class="kpi" style="--kc:var(--green)"><small>Исполнение плана</small><b>'+Math.round(d.fulfillment)+' <span class="u">%</span></b><em class="'+(d.fulfillment>=100?'up':'down')+'">'+d.outputShift+' / '+eco.planShift+' шт.</em></div>';
+    '<div class="kpi" style="--kc:var(--cyan)"><small>Маршрут продукции <span class="tag calc">РАСЧЁТ</span></small><b>'+d.routes.product.len.toFixed(1)+' <span class="u">м</span></b><em class="flat">'+Math.round(d.routes.product.time)+' с · крюк '+Math.round(d.routes.product.loss)+' с</em></div>'+
+    '<div class="kpi" style="--kc:var(--amber)"><small>Цикл логиста</small><b>'+d.routes.log.len.toFixed(1)+' <span class="u">м</span></b><em class="flat">'+Math.round(d.logistics.cycle)+' с · '+d.logistics.count+' чел. · подвоз '+Math.round(d.logistics.wait)+' с</em></div>'+
+    '<div class="kpi" style="--kc:var(--violet)"><small>Себестоимость обработки</small><b>'+fmt(d.econ.unitCost)+' <span class="u">₽/'+prodUnit(AppState)+'</span></b><em class="flat">труд '+fmt(d.econ.laborCost)+' + перемещ. '+fmt(d.econ.moveCost)+' + логистика '+fmt(d.econ.logistCost||0)+'</em></div>'+
+    '<div class="kpi" style="--kc:var(--green)"><small>Исполнение плана</small><b>'+Math.round(d.fulfillment)+' <span class="u">%</span></b><em class="'+(d.plan.feasible?'up':'down')+'">'+d.plan.real+' / '+d.plan.qty+' '+prodUnit(AppState)+' за '+fmtMin(d.plan.minutes)+' мин</em></div>';
   $('anBars').innerHTML = d.ops.map(o => {
     const eff = o.eff == null ? 0 : o.eff;
     const cls = o.status === 'bad' ? 'hot' : o.status === 'warn' ? 'warm' : '';
@@ -494,22 +770,21 @@ function renderAnalytics() {
 
 /* ---------- Инфоцентр ---------- */
 function renderInfocenter() {
-  const d = AppState.derived, eco = AppState.economics;
-  const plan20 = Math.max(1, Math.round(1200/eco.takt));
+  const d = AppState.derived, eco = AppState.economics, p = d.plan, u = prodUnit(AppState);
   const tiles = [
     ['Безопасность','0','несчастных случаев · пример','var(--green)','fact'],
-    ['Качество','98%','годных изделий · пример','var(--cyan)','fact'],
-    ['Исполнение заказов', d.output20+' / '+plan20, 'расчётный выпуск за 20 мин', d.output20>=plan20?'var(--green)':'var(--warn)','calc'],
-    ['Затраты · НЗП', String(d.econ.wip), 'единиц в потоке · '+fmt(d.econ.unitCost)+' ₽/изд.', 'var(--warn)','calc'],
+    ['Качество','98%','годной продукции · пример','var(--cyan)','fact'],
+    ['Исполнение заказов', p.real+' / '+p.qty+' '+u, 'расчётный выпуск за '+fmtMin(p.minutes)+' мин', p.feasible?'var(--green)':'var(--warn)','calc'],
+    ['Затраты · НЗП', String(d.econ.wip), 'единиц в потоке · '+fmt(d.econ.unitCost)+' ₽/ед.', 'var(--warn)','calc'],
     ['Культура','4','предложения улучшений · пример','var(--violet)','fact']
   ];
   $('icTiles').innerHTML = tiles.map(t =>
     '<div class="ic-tile" style="--tc:'+t[3]+'"><small>'+t[0]+' <span class="tag '+t[4]+'">'+(t[4]==='fact'?'ФАКТ':'РАСЧЁТ')+'</span></small><b>'+t[1]+'</b><p>'+t[2]+'</p></div>').join('');
   $('icJournal').innerHTML = [
-    ['02 мин','1','0 / 0','−1','Нет принятого изделия'],
-    ['04 мин','1','1 / 1','−1','Задержка на крепёжной операции'],
-    ['06 мин','1','0 / 1','−2','Ожидание передачи подсборки'],
-    ['08 мин','1','1 / 2','−2','Факт принятого изделия']
+    ['02 мин','1','0 / 0','−1','Нет принятой продукции'],
+    ['04 мин','1','1 / 1','−1','Задержка на операции'],
+    ['06 мин','1','0 / 1','−2','Ожидание передачи между постами'],
+    ['08 мин','1','1 / 2','−2','Факт принятой продукции']
   ].map(r => '<tr>'+r.map(c => '<td>'+c+'</td>').join('')+'</tr>').join('');
   $('icUpdated').textContent = 'Обновлено: '+new Date().toLocaleTimeString('ru-RU');
 }
@@ -528,7 +803,7 @@ function downloadCSV(filename, rows) {
 }
 window.AppCSV = downloadCSV;
 function exportPlan() {
-  downloadCSV('VENTO-C_marshrut_DEMO.csv', [
+  downloadCSV('SMARTFACTORY_'+String(AppState.product||'model')+'_marshrut.csv', [
     ['№','Операция','Норматив (факт), с','Операторы','Эффективное (расчёт), с','X','Z','Стоимость, ₽'],
     ...AppState.derived.ops.map(o => { const st = AppState.stations.find(s => s.op === o.op);
       return [o.op, o.name, o.norm, o.operators, o.eff==null?'нет поста':Math.round(o.eff), st?st.x:'', st?st.z:'', st?st.cost:'']; })
@@ -536,54 +811,69 @@ function exportPlan() {
 }
 function exportAnalytics() {
   const d = AppState.derived, lvl = { ok:'Оптимально', warn:'Средняя', bad:'Потери времени' };
-  downloadCSV('VENTO-C_analitika_DEMO.csv', [
+  downloadCSV('SMARTFACTORY_'+String(AppState.product||'model')+'_analitika.csv', [
     ['Маршрут','Откуда','Куда','Длина, м','Прямая, м','Интенсивность'],
     ...d.routes.product.segs.map(s => ['Изделие',s.from,s.to,s.len.toFixed(1),s.straight.toFixed(1),lvl[s.level]]),
     ...d.routes.log.segs.map(s => ['Логист',s.from,s.to,s.len.toFixed(1),s.straight.toFixed(1),lvl[s.level]])
   ]); notify('Аналитика выгружена');
 }
 function exportFull() {
-  const d = AppState.derived, fin = AppFinance.compute(AppState);
-  downloadCSV('SMARTFACTORY_VENTO-C_otchet_DEMO.csv', [
-    ['SMARTFACTORY VENTO-C — демонстрационный отчёт'],['Статус','DEMO — модельные значения'],[],
+  const d = AppState.derived, fin = AppFinance.compute(AppState), u = prodUnit(AppState);
+  downloadCSV('SMARTFACTORY_'+String(AppState.product||'model')+'_otchet.csv', [
+    ['SMARTFACTORY — отчёт по модели цеха'],['Режим', MODES[AppState.mode] || 'Демо-пример'],[], 
     ['Контекст', AppState.context.name],['Цех, м', AppState.hall.length+' × '+AppState.hall.width],
-    ['Выпуск за смену (расчёт)', d.outputShift],['Цикл, с', Math.round(d.cycle)],
+    ['Целевой план', d.plan.qty+' '+u+' за '+d.plan.minutes+' мин'],['Целевой такт, с', d.plan.takt],
+    ['Фактический такт (узкое место), с', Math.round(d.cycle)],['Выпуск за плановое окно (расчёт), '+u, d.plan.real],
+    ['Нужно минут на весь план', d.plan.minutesForPlan.toFixed(1)],['План выполняется', d.plan.feasible?'да':'нет'],
+    ['Логистов, чел.', d.logistics.count],['Цикл подвоза, с', Math.round(d.logistics.cycle)],
+    ['Логистика в себестоимости, ₽/изд.', Math.round(d.econ.logistCost||0)],
     ['Маршрут изделия, м', d.routes.product.len.toFixed(1)],['Инвестиции, ₽', fin.invest.total],
-    ['Окупаемость', AppFinance.paybackText(fin.paybackMonths)],[],
-    ['№','Операция','Норматив AS-IS, с','Текущее, с','Загрузка, %'],
-    ...d.ops.map(o => [o.op, o.name, o.norm, o.eff==null?'—':Math.round(o.eff), o.load==null?'—':Math.round(o.load)]),[],
+    ['Окупаемость', AppFinance.paybackText(fin.paybackMonths)],[], 
+    ['№','Операция','Норматив, с','Текущее, с','Загрузка, %'],
+    ...d.ops.map(o => [o.op, o.name, o.norm, o.eff==null?'—':Math.round(o.eff), o.load==null?'—':Math.round(o.load)]),[], 
     ['Отклонения'], ...d.issues.map(i => [i.title, i.desc])
   ]); notify('Отчёт CSV сформирован');
 }
 function exportJSON() {
   const blob = new Blob([JSON.stringify(cloneData(AppState), null, 2)], { type:'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'VENTO-C_model_DEMO.json'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500); notify('Модель JSON выгружена');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  const nm = String(AppState.product || 'model').replace(/[^\wА-Яа-яЁё-]+/g, '_');
+  a.download = 'SMARTFACTORY_' + nm + '_model.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500); notify('Модель цеха сохранена в .json');
 }
 
 /* ---------- Настройки ---------- */
 function fillSettings() {
   const e = AppState.economics, h = AppState.hall;
-  $('setProduct').value = AppState.product; $('setTakt').value = e.takt; $('setPlan').value = e.planShift;
-  $('setShift').value = e.shiftHours; $('setRate').value = e.rate; $('setMargin').value = e.margin;
+  $('setProduct').value = AppState.product;
+  if ($('setProductName')) $('setProductName').value = AppState.productName || '';
+  $('setRate').value = e.rate; $('setMargin').value = e.margin;
   $('setLen').value = h.length; $('setWid').value = h.width;
   $('setLogSpeed').value = e.logSpeed; $('setProdSpeed').value = e.prodSpeed;
   $('setHeatG').value = e.heatGreen; $('setHeatR').value = e.heatRed;
+  syncLogistInputs();
+  syncModelInputs();
+  syncPlanInputs();
 }
 function syncSettingsLive() {
-  const map = { setLen:AppState.hall.length, setWid:AppState.hall.width, setTakt:AppState.economics.takt };
+  const map = { setLen:AppState.hall.length, setWid:AppState.hall.width };
   Object.keys(map).forEach(id => { const el = $(id); if (el && document.activeElement !== el) el.value = map[id]; });
+  syncLogistInputs();
+  syncModelInputs();
+  syncPlanInputs();
 }
 function saveSettings() {
   AppState.commit(s => {
     s.product = $('setProduct').value.trim() || 'VENTO-C';
-    s.economics.takt = clamp(+$('setTakt').value||120, 10, 600);
-    s.economics.planShift = clamp(+$('setPlan').value||240, 1, 5000);
-    s.economics.shiftHours = clamp(+$('setShift').value||8, 1, 24);
+    if ($('setProductName')) {
+      const pn = $('setProductName').value.trim();
+      s.productName = pn || s.productName;
+    }
     s.economics.rate = Math.max(0, +$('setRate').value||0);
+    if ($('setLogistRate')) s.economics.logistRate = Math.max(0, +$('setLogistRate').value||0);
     s.economics.margin = Math.max(0, +$('setMargin').value||0);
-    s.hall.length = clamp(+$('setLen').value||40, 24, 60);
-    s.hall.width = clamp(+$('setWid').value||22, 14, 30);
+    s.hall.length = clamp(+$('setLen').value||TZ_START.hall.length, 6, 120);
+    s.hall.width = clamp(+$('setWid').value||TZ_START.hall.width, 4, 60);
     s.economics.logSpeed = clamp(+$('setLogSpeed').value||1.2, 0.3, 3);
     s.economics.prodSpeed = clamp(+$('setProdSpeed').value||1.0, 0.3, 3);
     s.economics.heatGreen = clamp(+$('setHeatG').value||5, 1, 30);
@@ -602,6 +892,90 @@ window.App = {
   focusStation(id){ switchView('shop3d'); AppState.commit(s => { s.ui.selected = id; }, 'select'); if (window.F3D && F3D.focus) F3D.focus(id); },
   opAdj(id, d){ AppState.commit(s => { const st = s.stations.find(x => x.id === id); if (st) st.operators = clamp(st.operators+d, 1, 4); }, 'station'); },
   setCost(id, v){ AppState.commit(s => { const st = s.stations.find(x => x.id === id); if (st) st.cost = Math.max(0, +v||0); }, 'station'); },
+  /* План «N изделий за M минут»: такт считается автоматически (M*60/N) */
+  setPlan(qty, minutes) {
+    AppState.commit(s => {
+      s.economics.planQty = clamp(Math.round(+qty || s.economics.planQty || TZ_START.planQty), 1, 100000);
+      s.economics.planMinutes = clamp(+minutes || s.economics.planMinutes || TZ_START.planMinutes, 0.5, 10080);
+      s.economics.takt = +(s.economics.planMinutes*60/s.economics.planQty).toFixed(2);
+    }, 'plan');
+  },
+  resetPlan() { this.setPlan(TZ_START.planQty, TZ_START.planMinutes); notify('План сброшен к ТЗ: '+TZ_START.planQty+' изделий за '+TZ_START.planMinutes+' минут'); },
+  /* Логисты: число влияет на цикл подвоза (быстрее) и на оплату труда (дороже) */
+  setLogist(n) {
+    AppState.commit(s => {
+      s.economics.logistCount = clamp(Math.round(+n || 1), 1, 8);
+      s.logistCount = s.economics.logistCount;
+    }, 'station');
+    const lg = AppState.derived.logistics;
+    notify('Логистов: '+lg.count+' · цикл подвоза '+Math.round(lg.cycle)+' с · оплата '+fmt(Math.round(lg.shiftCost))+' ₽/план');
+  },
+  logistAdj(d) { this.setLogist((AppState.economics.logistCount || 1) + (+d || 1)); },
+
+  /* ---------- универсальный конструктор ---------- */
+  setMode(mode) {
+    const m = mode === 'free' ? 'free' : 'demo';
+    AppState.commit(s => { s.mode = m; }, 'ui');
+    if (m === 'free') notify('Режим «Своё производство»: переименуйте операции, РМ, время и единицу выпуска', 'Нейтральные названия', () => App.neutralize());
+    else notify('Режим демо-примера: данные ТЗ «Фабрика процессов»');
+  },
+  setUnit(u) {
+    AppState.commit(s => { s.unit = UNIT_LIST.indexOf(u) >= 0 ? u : 'шт.'; }, 'station');
+    refreshBaseline();
+    notify('Единица выпуска: ' + AppState.unit);
+  },
+  setOpName(op, name) {
+    const v = String(name || '').trim().slice(0, 80);
+    if (!v) { renderAll(); return; }
+    AppState.commit(s => { s.opDefs[op-1][1] = v; }, 'station');
+    refreshBaseline();
+    notify('Операция ' + op + ' переименована: «' + v + '»');
+  },
+  setOpTime(op, sec) {
+    const t = clamp(Math.round(+sec || 0), 1, 3600);
+    if (!t) { renderAll(); return; }
+    AppState.commit(s => {
+      s.opDefs[op-1][2] = t;
+      s.stations.filter(st => st.op === op).forEach(st => { st.time = t; });
+      s.improvements = s.improvements.filter(r => r.op !== op);   // улучшения операции сброшены вместе с нормативом
+    }, 'station');
+    refreshBaseline();
+    notify('Норматив операции ' + op + ': ' + t + ' с');
+  },
+  setOpDesc(op, text) {
+    AppState.commit(s => { s.opDefs[op-1][3] = String(text || '').slice(0, 240); }, 'station');
+    refreshBaseline();
+  },
+  setOpShort(op, text) {
+    const v = String(text || '').trim().slice(0, 40);
+    AppState.commit(s => { if (v) s.opNames[op] = v; else delete s.opNames[op]; }, 'station');
+    refreshBaseline();
+  },
+  setStationTitle(id, title) {
+    const v = String(title || '').trim().slice(0, 60);
+    AppState.commit(s => { const st = s.stations.find(x => x.id === id); if (st) st.title = v || null; }, 'station');
+  },
+  setStationTime(id, sec) {
+    const t = clamp(Math.round(+sec || 0), 1, 3600);
+    if (!t) { renderAll(); return; }
+    AppState.commit(s => { const st = s.stations.find(x => x.id === id); if (st) st.time = t; }, 'station');
+    notify('Время рабочего места: ' + t + ' с');
+  },
+  neutralize() {
+    AppState.commit(s => {
+      s.mode = 'free';
+      s.product = 'МОЁ ПРОИЗВОДСТВО';
+      s.productName = 'Моё производство';
+      s.unit = 'шт.';
+      s.opDefs = s.opDefs.map((d, i) => [i+1, 'Операция ' + (i+1), d[2], 'Краткое описание операции ' + (i+1)]);
+      s.opNames = {};
+      s.parts = []; s.partOps = {};
+      s.improvements = [];
+    }, 'geometry');
+    refreshBaseline();
+    notify('Нейтральный шаблон: переименуйте операции и рабочие места под своё производство');
+  },
+  importJSON() { const el = $('jsonImport'); if (el) el.click(); },
   restock(op, n){ AppState.commit(s => { s.stock[op] = (s.stock[op]||0)+(n||60); }, 'stock'); notify('Комплектующие операции '+op+' пополнены на '+(n||60)+' комплектов'); },
   exportPlan, exportAnalytics, exportFull, exportJSON,
   refresh(){ renderAll(); }
@@ -611,34 +985,42 @@ window.AppRender = {};
 /* ---------- Общий рендер ---------- */
 function renderAll() {
   const d = AppState.derived; if (!d) return;
-  $('productChip').textContent = AppState.product+' · Смена 1';
+  $('productChip').textContent = AppState.product+' · план '+AppState.economics.planQty+' / '+AppState.economics.planMinutes+' мин';
   const ctx = $('ctxChip');
   ctx.textContent = AppState.context.name;
   ctx.classList.toggle('dirty', AppState.context.dirty);
   renderHome(); renderShopMerged(); renderAnalytics(); renderInfocenter(); renderReports(); syncSettingsLive();
-  if (AppRender.analyticsExtra) AppRender.analyticsExtra();
-  if (AppRender.optimization) AppRender.optimization();
-  if (AppRender.whatif) AppRender.whatif();
-  if (AppRender.forecast) AppRender.forecast();
-  if (AppRender.report) AppRender.report();
+  const R = window.AppRender || {};
+  if (R.analyticsExtra) R.analyticsExtra();
+  if (R.optimization) R.optimization();
+  if (R.whatif) R.whatif();
+  if (R.forecast) R.forecast();
+  if (R.report) R.report();
 }
 
 /* ---------- События и загрузка ---------- */
 function bind() {
   document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+  bindPlanInputs();
   $('icRefresh').addEventListener('click', () => { renderInfocenter(); notify('Показатели инфоцентра обновлены'); });
   $('setSave').addEventListener('click', saveSettings);
   $('setResetLayout').addEventListener('click', () => {
     AppState.commit(s => { s.stations = defaultStations(); s.warehouses = defaultWarehouses(); s.ui.layout = 'current'; s.ui.selected = null; }, 'geometry');
-    notify('Планировка сброшена к AS-IS');
+    notify('Планировка сброшена к AS-IS (по планировке ТЗ)');
   });
   $('setResetAll').addEventListener('click', () => {
     localStorage.removeItem(LS_MODEL);
-    AppState.commit(s => { const d = defaultData(); s.product = d.product; s.hall = d.hall; s.stations = d.stations; s.warehouses = d.warehouses; s.economics = d.economics; s.improvements = []; s.stock = defaultStock(); s.ui.layout = 'current'; s.ui.selected = null; }, 'geometry');
+    AppState.commit(s => { const d = defaultData();
+      s.product = d.product; s.productName = d.productName; s.mode = d.mode; s.unit = d.unit;
+      s.opDefs = d.opDefs; s.opNames = d.opNames; s.parts = d.parts; s.partOps = d.partOps;
+      s.hall = d.hall; s.stations = d.stations; s.warehouses = d.warehouses; s.economics = d.economics;
+      s.improvements = []; s.stock = defaultStock(); s.ui.layout = 'current'; s.ui.selected = null; }, 'geometry');
+    refreshBaseline();
     AppState.context = { id:null, name:'AS-IS · базовый', dirty:false };
-    fillSettings(); $('setStatus').textContent = 'Восстановлены демонстрационные параметры.';
-    notify('Все параметры сброшены');
+    fillSettings(); $('setStatus').textContent = 'Восстановлена стартовая позиция из ТЗ.';
+    notify('Все параметры сброшены к ТЗ');
   });
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => App.setMode(b.dataset.mode)));
   $('jsonImport').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     const rd = new FileReader();
@@ -646,11 +1028,24 @@ function bind() {
       try {
         const s = JSON.parse(rd.result);
         if (!Array.isArray(s.stations) || !Array.isArray(s.warehouses) || !s.hall || !s.economics) throw new Error('формат');
-        AppState.commit(st => { st.product = s.product||st.product; st.hall = s.hall; st.stations = s.stations; st.warehouses = s.warehouses;
-          st.economics = Object.assign(st.economics, s.economics); st.improvements = s.improvements||[]; st.stock = Object.assign(defaultStock(), s.stock||{});
-          st.ui.layout = 'custom'; st.ui.selected = null; }, 'geometry');
-        fillSettings(); notify('Модель импортирована · расчёт обновлён');
-      } catch(err){ notify('Импорт отклонён: неверный формат модели'); }
+        AppState.commit(st => {
+          st.product = s.product || st.product; st.productName = s.productName || st.productName;
+          st.mode = s.mode === 'free' ? 'free' : 'demo';
+          st.unit = UNIT_LIST.indexOf(s.unit) >= 0 ? s.unit : (s.unit || st.unit);
+          if (Array.isArray(s.opDefs) && s.opDefs.length) st.opDefs = deep(s.opDefs).slice(0, MAX_OPS);
+          if (s.opNames && typeof s.opNames === 'object') st.opNames = Object.assign({}, s.opNames);
+          st.parts = Array.isArray(s.parts) ? s.parts : st.parts;
+          st.partOps = s.partOps && typeof s.partOps === 'object' ? s.partOps : st.partOps;
+          st.hall = s.hall; st.stations = s.stations; st.warehouses = s.warehouses;
+          st.economics = Object.assign(st.economics, s.economics);
+          st.improvements = Array.isArray(s.improvements) ? s.improvements : [];
+          st.stock = Object.assign(defaultStock(), s.stock || {});
+          st.ui.layout = 'custom'; st.ui.selected = null;
+        }, 'geometry');
+        refreshBaseline();
+        fillSettings(); syncPlanInputs(); syncLogistInputs();
+        notify('Модель цеха загружена · расчёт обновлён');
+      } catch(err){ console.error('Импорт модели: ', err); notify('Импорт отклонён: неверный формат модели'); }
       e.target.value = '';
     };
     rd.readAsText(f);
@@ -661,6 +1056,7 @@ function bind() {
 
 loadModel();
 AppState.recalc();
+refreshBaseline();
 AppState.subscribe(() => renderAll());
 fillSettings();
 renderAll();

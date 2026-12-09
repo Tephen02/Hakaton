@@ -10,6 +10,34 @@ const opInfo = (s, op) => s.derived.ops[op-1];
 const stStatus = (s, st) => opInfo(s, st.op).status;
 const stEff = (s, st) => opInfo(s, st.op).eff;
 
+/* Название текущего производства/сценария — для баннера, инфоцентра и напольных надписей */
+function prodName(s) {
+  const pn = s.productName && String(s.productName).trim();
+  const ctx = s.context && s.context.name ? String(s.context.name) : '';
+  return pn || ctx || s.product || 'Производство';
+}
+function bannerText(s) {
+  const name = prodName(s);
+  const ctx = s.context && s.context.name ? String(s.context.name) : '';
+  return ctx && ctx !== name ? name + ' · ' + ctx : name;
+}
+F.prodName = prodName;
+F.bannerText = bannerText;
+/* Названия/описания операций — из состояния (универсальный конструктор), с откатом на демо */
+function opNameS(s, op) { return (s && s.opDefs && s.opDefs[op-1] && s.opDefs[op-1][1]) || (ops[op-1] && ops[op-1][1]) || ('Операция ' + op); }
+function opShortS(s, op) { return (s && s.opNames && s.opNames[op]) || opNameS(s, op); }
+function opDescS(s, op) { return (s && s.opDefs && s.opDefs[op-1] && s.opDefs[op-1][3]) || (ops[op-1] && ops[op-1][3]) || ''; }
+/* Подгонка размера шрифта под ширину блока атласа */
+function fitFont(g, text, maxW, base, weight, min) {
+  let fs = base;
+  g.font = `${weight} ${fs}px Segoe UI, Arial, sans-serif`;
+  while (fs > (min || 12) && g.measureText(text).width > maxW) {
+    fs -= 2;
+    g.font = `${weight} ${fs}px Segoe UI, Arial, sans-serif`;
+  }
+  return fs;
+}
+
 /* ---------- атлас текстур ---------- */
 const AT = 2048;
 const rect = (x, y, w, h) => [x/AT, y/AT, (x+w)/AT, (y+h)/AT];
@@ -44,7 +72,7 @@ F.drawAtlas = function (cv, s) {
     g.fillStyle = '#fff'; g.font = `800 46px ${FONT}`; g.textBaseline = 'alphabetic';
     g.fillText('РМ ' + st.code, x + 30, y + 56);
     g.font = `600 16px ${FONT}`; g.fillStyle = '#9fc4e0';
-    g.fillText(names[st.op], x + 30, y + 82);
+    g.fillText(opShortS(s, st.op), x + 30, y + 82);
     g.fillStyle = STATUS_COL[status]; g.font = `800 26px ${FONT}`; g.fillText(Math.round(t) + ' с', x + 30, y + 114);
     g.fillStyle = '#e8f1f8'; g.font = `600 15px ${FONT}`;
     g.fillText('такт ' + takt + ' с · ' + st.operators + ' оп.', x + 110, y + 112);
@@ -54,7 +82,7 @@ F.drawAtlas = function (cv, s) {
     g.fillStyle = '#fff'; g.font = `700 15px ${FONT}`;
     g.fillText('РАБОЧИЙ СТАНДАРТ · ОП. ' + st.op, sx + 8, sy + 17);
     g.fillStyle = '#cfe3f3'; g.font = `600 13px ${FONT}`;
-    wrap(g, ops[st.op-1][3], sx + 8, sy + 44, 240, 15);
+    wrap(g, opDescS(s, st.op), sx + 8, sy + 44, 240, 15);
     g.fillStyle = '#26384c'; g.fillRect(sx + 8, sy + 92, 240, 10);
     g.fillStyle = STATUS_COL[status]; g.fillRect(sx + 8, sy + 92, Math.min(240, 240*t/200), 10);
     g.fillStyle = '#fff'; g.font = `700 14px ${FONT}`;
@@ -75,13 +103,15 @@ F.drawAtlas = function (cv, s) {
   const d = s.derived, bx = 0, by = 256;
   g.fillStyle = '#0c1a2a'; g.fillRect(bx, by, 1024, 512);
   g.fillStyle = '#1479bd'; g.fillRect(bx, by, 1024, 64);
-  g.fillStyle = '#fff'; g.font = `800 34px ${FONT}`;
-  g.fillText('ИНФОЦЕНТР · УЧАСТОК СБОРКИ ' + s.product + ' · СМЕНА 1', bx + 28, by + 43);
-  const plan20 = Math.max(1, Math.round(1200/takt));
+  g.fillStyle = '#fff'; fitFont(g, 'ИНФОЦЕНТР · ' + prodName(s).toUpperCase(), 952, 34, '800', 17);
+  g.fillText('ИНФОЦЕНТР · ' + prodName(s).toUpperCase(), bx + 28, by + 43);
+  const planQty = Math.max(1, Math.round((s.economics.planQty || 10)));
+  const planMin = s.economics.planMinutes || 20;
+  const planOut = (d.plan && d.plan.real != null) ? d.plan.real : d.outputShift;
   const tiles = [
     ['БЕЗОПАСНОСТЬ','0','несчастных случаев','#20a477'],
     ['КАЧЕСТВО','98%','годных изделий','#2d91c6'],
-    ['ИСПОЛНЕНИЕ ЗАКАЗА', d.output20 + ' / ' + plan20, 'расчётный выпуск за 20 мин', d.output20 >= plan20 ? '#20a477' : '#e6a23c'],
+    ['ИСПОЛНЕНИЕ ЗАКАЗА', planOut + ' / ' + planQty + ' ' + (s.unit || 'шт.'), 'расчётный выпуск за ' + planMin + ' мин', planOut >= planQty ? '#20a477' : '#e6a23c'],
     ['ЗАТРАТЫ · НЗП', String(d.econ.wip), 'единиц в потоке', '#e6a23c'],
     ['КУЛЬТУРА','4','предложения улучшений','#48a8d4']
   ];
@@ -112,11 +142,13 @@ F.drawAtlas = function (cv, s) {
   g.fillStyle = '#2995d1'; g.fillRect(1064, 306, 110, 110);
   g.fillStyle = '#fff'; g.font = `900 64px ${FONT}`; g.fillText('SF', 1086, 380);
   g.font = `800 78px ${FONT}`; g.fillText('SMARTFACTORY 3D', 1210, 360);
-  g.fillStyle = '#9fc4e0'; g.font = `600 34px ${FONT}`;
-  g.fillText('Участок сборки регулятора давления газа ' + s.product, 1214, 418);
+  g.fillStyle = '#9fc4e0';
+  const bTxt = bannerText(s);
+  fitFont(g, bTxt, 806, 34, '600', 14);
+  g.fillText(bTxt, 1214, 418);
   g.fillStyle = '#e6a23c'; g.fillRect(1064, 456, 884, 6);
   // надписи на полу
-  const floorTxt = ['ПРИЁМКА МАТЕРИАЛОВ','КОМПЛЕКТОВАНИЕ','ГОТОВАЯ ПРОДУКЦИЯ','УЧАСТОК СБОРКИ ' + s.product];
+  const floorTxt = ['ПРИЁМКА МАТЕРИАЛОВ','КОМПЛЕКТОВАНИЕ','ГОТОВАЯ ПРОДУКЦИЯ',('УЧАСТОК · ' + (s.product || prodName(s))).toUpperCase()];
   floorTxt.forEach((t, i) => {
     const x = 1024 + (i%2)*512, y = 512 + Math.floor(i/2)*128;
     g.clearRect(x, y, 512, 128);
@@ -154,6 +186,8 @@ function bolts(m, x, y, z, n, col) {
 function bench(m, st, s) {
   const op = st.op, cell = st.cell;
   m.push(st.x, st.z, st.a);
+  // Габариты стола по ТЗ: 1000 × 700 мм (модель нарисована 1.6 × 0.8 м)
+  m.scale(0.62, 0.88);
   m.box(0, 0.90, 0, 1.6, 0.04, 0.8, EDGE, MAT.PAINT, { top:TOP, mt:MAT.WOOD });
   [[-0.74,-0.34],[0.74,-0.34],[-0.74,0.34],[0.74,0.34]].forEach(([x, z]) => {
     m.box(x, 0.03, z, 0.05, 0.87, 0.05, FRAME, MAT.PAINT);
@@ -232,6 +266,7 @@ function bench(m, st, s) {
   [[0,0.46],[0,1.14]].forEach(([x, z]) => m.box(x, 0.0225, z, 0.95, 0.002, 0.03, '#e6b800', 0));
   m.box(-0.46, 0.0225, 0.8, 0.03, 0.002, 0.7, '#e6b800', 0);
   m.box(0.46, 0.0225, 0.8, 0.03, 0.002, 0.7, '#e6b800', 0);
+  m.pop();
   m.pop();
 }
 F.benchFor = bench;
@@ -329,38 +364,20 @@ function column(m, x, z, withExt) {
     m.cyl(x, 1.64, z + 0.22, 0.02, 0.05, '#222222', MAT.METAL, 8);
   }
 }
-function forkliftBuild(m) {
-  m.box(0, 0.28, 0.25, 1.0, 0.6, 1.25, '#f2b705', MAT.PAINT);
-  m.box(0, 0.18, 0.95, 0.96, 0.52, 0.5, '#2b2f33', MAT.PAINT);
-  m.box(0, 0.88, 0.35, 0.9, 0.06, 0.9, '#f2b705', MAT.PAINT);
-  [[-0.42,-0.1],[0.42,-0.1],[-0.42,0.78],[0.42,0.78]].forEach(([x, z]) => m.box(x, 0.9, z, 0.05, 1.05, 0.05, '#2b2f33', MAT.PAINT));
-  m.box(0, 1.93, 0.34, 0.95, 0.05, 0.95, '#2b2f33', MAT.PAINT);
-  m.box(0, 0.62, 0.45, 0.5, 0.1, 0.42, '#16191c', MAT.FABRIC);
-  m.box(0, 0.7, 0.62, 0.5, 0.52, 0.1, '#16191c', MAT.FABRIC);
-  m.box(0, 0.78, -0.15, 0.4, 0.34, 0.04, '#16191c', MAT.PLASTIC);
-  [-0.3, 0.3].forEach(x => { m.box(x, 0.1, -0.62, 0.07, 2.0, 0.07, '#1d2227', MAT.PAINT); m.box(x, 0.12, -0.62, 0.14, 0.04, 0.2, '#1d2227', MAT.PAINT); });
-  m.box(0, 0.5, -0.66, 0.9, 0.05, 0.04, '#1d2227', MAT.PAINT);
-  [-0.3, 0.3].forEach(x => m.box(x, 0.06, -1.4, 0.1, 0.05, 1.2, '#2a2f34', MAT.METAL));
-  [[-0.52,-0.1],[0.52,-0.1],[-0.52,0.85],[0.52,0.85]].forEach(([x, z]) => {
-    m.cylAB(x - 0.08, 0.2, z, x + 0.08, 0.2, z, 0.2, '#111111', MAT.RUBBER, 14);
-    m.cylAB(x - 0.085, 0.2, z, x + 0.085, 0.2, z, 0.1, '#9aa3ab', MAT.METAL, 10);
-  });
-  m.box(0, 2.0, 0.34, 0.2, 0.08, 0.1, '#ff8a00', MAT.EMIT);
-}
-F.forkliftBuild = forkliftBuild;
 
 /* ---------- маршруты (спагетти + тепловая карта) ---------- */
 function drawRoutes(m, s, routesOverride) {
   const r = routesOverride || s.derived.routes;
   const heat = s.ui.heatmap;
+  // линии подняты над разметкой пола (0.006) и ковриками (0.023) — читаются и не мерцают (z-fighting)
   if (s.ui.showLog && r.log.pts.length > 1) {
-    if (heat) r.log.segs.forEach(sg => m.strip(sg.pts, 0.3, 0.010, HEAT_COL[sg.level], MAT.ROUTE));
-    else m.strip(r.log.pts, 0.3, 0.010, LOG_COL, MAT.ROUTE);
+    if (heat) r.log.segs.forEach(sg => m.strip(sg.pts, 0.24, 0.028, HEAT_COL[sg.level], MAT.ROUTE));
+    else m.strip(r.log.pts, 0.24, 0.028, LOG_COL, MAT.ROUTE);
   }
   if (s.ui.showProduct && r.product.pts.length > 1) {
-    if (heat) r.product.segs.forEach(sg => m.strip(sg.pts, 0.55, 0.012, HEAT_COL[sg.level], MAT.ROUTE));
-    else m.strip(r.product.pts, 0.55, 0.012, PROD_COL, MAT.ROUTE);
-    (r.product.branches || []).forEach(b => m.strip(b.pts, 0.26, 0.012, heat ? '#22c07a' : '#7fe0a0', MAT.ROUTE));
+    if (heat) r.product.segs.forEach(sg => m.strip(sg.pts, 0.44, 0.030, HEAT_COL[sg.level], MAT.ROUTE));
+    else m.strip(r.product.pts, 0.44, 0.030, PROD_COL, MAT.ROUTE);
+    (r.product.branches || []).forEach(b => m.strip(b.pts, 0.20, 0.030, heat ? '#22c07a' : '#7fe0a0', MAT.ROUTE));
   }
 }
 F.drawRoutes = drawRoutes;
@@ -385,29 +402,70 @@ F.buildStatic = function (s, excludeId) {
   W([H.x,0,-H.z],[H.x,0,H.z],[H.x,1.5,H.z],[H.x,1.5,-H.z], dark, MAT.PAINT);
   W([H.x,1.5,-H.z],[H.x,1.5,H.z],[H.x,H.h,H.z],[H.x,H.h,-H.z], wallC, MAT.WALL);
   m.quad([-H.x,0,-H.z+0.01],[H.x,0,-H.z+0.01],[H.x,0.12,-H.z+0.01],[-H.x,0.12,-H.z+0.01], F.C('#e0b020'), MAT.PAINT);
+
+  /* ---------- настенный декор: баннер, табло, ворота, знаки ----------
+     Всё привязано к габаритам цеха L × B × H и отключается тумблером «Баннеры». */
+  const cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  const decor = !(s.ui && s.ui.decor === false);
+  const hh = Math.max(3, +H.h || 8);
+  const obst = window.AppGeom.staticObstacles(s.hall);
+
+  // настенное табло со сводкой — у правого торца задней стены
+  const brdW = cl(H.x*0.6, 2.6, 7), brdH = brdW*0.48;
+  const brdX = H.x - 1.0 - brdW/2, brdY = Math.max(2.0, hh*0.26);
+  const brdX0 = brdX - brdW/2, brdX1 = brdX + brdW/2, brdTop = brdY + brdH;
+  // главный баннер: пропорционален длине стены (с резервом под табло), формат ~4:1,
+  // прижат к потолку и не опускается ниже табличек РМ (2.52 м)
+  const freeW = H.x*2 - 2.4 - brdW - 0.8;
+  const bW = Math.min(cl(H.x*1.1, 6, 14), Math.max(3.5, freeW));
+  const bCx = -H.x + 1.2 + bW/2;
+  const bTop = hh - 0.25, bBot = Math.max(2.62, bTop - bW/4);
+  const bX0 = bCx - bW/2, bX1 = bCx + bW/2;
+  // роллетные ворота — вписываем в торцевую стену по ширине помещения
+  const gateObs = obst.find(r => r.kind === 'gate');
+  const gw = cl(H.z*1.2, 2.2, 4.4), gh = Math.min(4.4, hh*0.78);
+  const gz = gateObs ? gateObs.z : -H.z + 0.45 + gw/2;
+  const signS = 0.7, signY = Math.max(1.9, Math.min(2.6, hh - 1.4));
+  // окна: держим в «свободных» зонах стены и масштабируем по высоте
+  const winY0 = Math.min(hh*0.72, hh - 1.0), winY1 = Math.min(hh*0.92, hh - 0.2);
   const nWin = Math.floor((H.x*2 - 2)/3.3);
   for (let i = 0; i < nWin; i++) {
     const x = -H.x + 1 + i*3.3;
-    m.quad([x,5.8,-H.z+0.03],[x+3.0,5.8,-H.z+0.03],[x+3.0,7.4,-H.z+0.03],[x,7.4,-H.z+0.03], F.C('#ffffff'), MAT.GLASS, [[0,0],[1,0],[1,1],[0,1]]);
+    const hitBanner = decor && x + 3.0 > bX0 && x < bX1 && bTop > winY0 && bBot < winY1;
+    const hitBoard = decor && x + 3.0 > brdX0 && x < brdX1 && brdTop > winY0 && brdY < winY1;
+    if (hitBanner || hitBoard) continue;
+    m.quad([x,winY0,-H.z+0.03],[x+3.0,winY0,-H.z+0.03],[x+3.0,winY1,-H.z+0.03],[x,winY1,-H.z+0.03], F.C('#ffffff'), MAT.GLASS, [[0,0],[1,0],[1,1],[0,1]]);
   }
   const nWinZ = Math.floor((H.z*2 - 2)/3.3);
   for (let i = 0; i < nWinZ; i++) {
     const z = -H.z + 1 + i*3.3;
-    m.quad([-H.x+0.03,5.8,z+3.0],[-H.x+0.03,5.8,z],[-H.x+0.03,7.4,z],[-H.x+0.03,7.4,z+3.0], F.C('#ffffff'), MAT.GLASS, [[0,0],[1,0],[1,1],[0,1]]);
-    m.quad([H.x-0.03,5.8,z],[H.x-0.03,5.8,z+3.0],[H.x-0.03,7.4,z+3.0],[H.x-0.03,7.4,z], F.C('#ffffff'), MAT.GLASS, [[0,0],[1,0],[1,1],[0,1]]);
+    m.quad([-H.x+0.03,winY0,z+3.0],[-H.x+0.03,winY0,z],[-H.x+0.03,winY1,z],[-H.x+0.03,winY1,z+3.0], F.C('#ffffff'), MAT.GLASS, [[0,0],[1,0],[1,1],[0,1]]);
+    const gateHit = decor && z + 3.0 > gz - gw/2 && z < gz + gw/2 && gh > winY0;   // ворота доходят до окна
+    if (!gateHit) m.quad([H.x-0.03,winY0,z],[H.x-0.03,winY0,z+3.0],[H.x-0.03,winY1,z+3.0],[H.x-0.03,winY1,z], F.C('#ffffff'), MAT.GLASS, [[0,0],[1,0],[1,1],[0,1]]);
   }
-  const gz = H.z - 5.0;
-  m.quad([H.x-0.03,0,gz-2.2],[H.x-0.03,0,gz+2.2],[H.x-0.03,4.4,gz+2.2],[H.x-0.03,4.4,gz-2.2], F.C('#7f8c99'), MAT.PAINT);
-  for (let i = 1; i < 14; i++)
-    m.quad([H.x-0.04,i*0.31,gz-2.2],[H.x-0.04,i*0.31,gz+2.2],[H.x-0.04,i*0.31+0.02,gz+2.2],[H.x-0.04,i*0.31+0.02,gz-2.2], F.C('#5f6c78'), MAT.PAINT);
-  m.tex([-7,3.6,-H.z+0.04],[1,3.6,-H.z+0.04],[1,5.6,-H.z+0.04],[-7,5.6,-H.z+0.04], R_BANNER, MAT.SIGN);
-  m.box(8.0, 1.95, -H.z+0.08, 5.3, 2.7, 0.1, '#10151a', MAT.PLASTIC);
-  m.tex([5.5,2.15,-H.z+0.135],[10.5,2.15,-H.z+0.135],[10.5,4.55,-H.z+0.135],[5.5,4.55,-H.z+0.135], R_BOARD, MAT.SCREEN);
-  m.tex([-0.9,2.2,-H.z+0.04],[-0.2,2.2,-H.z+0.04],[-0.2,2.9,-H.z+0.04],[-0.9,2.9,-H.z+0.04], R_SIGN(0), MAT.SIGN);
-  m.tex([13.2,2.0,-H.z+0.04],[13.9,2.0,-H.z+0.04],[13.9,2.7,-H.z+0.04],[13.2,2.7,-H.z+0.04], R_SIGN(2), MAT.SIGN);
-  m.tex([H.x-0.04,2.0,gz-4.0],[H.x-0.04,2.0,gz-3.3],[H.x-0.04,2.7,gz-3.3],[H.x-0.04,2.7,gz-4.0], R_SIGN(3), MAT.SIGN);
 
-  const obst = window.AppGeom.staticObstacles(s.hall);
+  if (decor) {
+    // роллетные ворота с ламелями (число ламелей — от высоты)
+    m.quad([H.x-0.03,0,gz-gw/2],[H.x-0.03,0,gz+gw/2],[H.x-0.03,gh,gz+gw/2],[H.x-0.03,gh,gz-gw/2], F.C('#7f8c99'), MAT.PAINT);
+    const slats = Math.max(6, Math.round(gh/0.31));
+    for (let i = 1; i < slats; i++) {
+      const y = i*gh/slats;
+      m.quad([H.x-0.04,y,gz-gw/2],[H.x-0.04,y,gz+gw/2],[H.x-0.04,y+0.02,gz+gw/2],[H.x-0.04,y+0.02,gz-gw/2], F.C('#5f6c78'), MAT.PAINT);
+    }
+    m.quad([H.x-0.04,0.02,gz-gw/2],[H.x-0.04,0.02,gz+gw/2],[H.x-0.04,0.10,gz+gw/2],[H.x-0.04,0.10,gz-gw/2], F.C('#e0b020'), MAT.PAINT);
+    // главный баннер (текст — из AppState, см. drawAtlas)
+    m.tex([bX0,bBot,-H.z+0.04],[bX1,bBot,-H.z+0.04],[bX1,bTop,-H.z+0.04],[bX0,bTop,-H.z+0.04], R_BANNER, MAT.SIGN);
+    // настенное табло
+    m.box(brdX, brdY - 0.16, -H.z+0.08, brdW + 0.3, brdH + 0.3, 0.1, '#10151a', MAT.PLASTIC);
+    m.tex([brdX0,brdY,-H.z+0.135],[brdX1,brdY,-H.z+0.135],[brdX1,brdTop,-H.z+0.135],[brdX0,brdTop,-H.z+0.135], R_BOARD, MAT.SCREEN);
+    // знаки безопасности: выход, аптечка, предупреждение у ворот
+    m.tex([-H.x+1.0,signY,-H.z+0.04],[-H.x+1.0+signS,signY,-H.z+0.04],[-H.x+1.0+signS,signY+signS,-H.z+0.04],[-H.x+1.0,signY+signS,-H.z+0.04], R_SIGN(0), MAT.SIGN);
+    const sg2 = brdX0 - 0.55 - signS;
+    m.tex([sg2,signY,-H.z+0.04],[sg2+signS,signY,-H.z+0.04],[sg2+signS,signY+signS,-H.z+0.04],[sg2,signY+signS,-H.z+0.04], R_SIGN(2), MAT.SIGN);
+    const sg3 = gz + gw/2 + 0.55;
+    m.tex([H.x-0.04,signY,sg3],[H.x-0.04,signY,sg3+signS],[H.x-0.04,signY+signS,sg3+signS],[H.x-0.04,signY+signS,sg3], R_SIGN(3), MAT.SIGN);
+  }
+
   obst.forEach((r, i) => {
     if (r.kind === 'column') column(m, r.x, r.z, i%2 === 0);
     else if (r.kind === 'rack') racks(m, r.x - r.w/2 + 0.2, r.z, rng(5));
@@ -422,10 +480,15 @@ F.buildStatic = function (s, excludeId) {
     }
   });
 
+  const narrow = H.z < 6;
   const FT = (cx, cz, w, d, i) => m.tex([cx-w/2,0.006,cz+d/2],[cx+w/2,0.006,cz+d/2],[cx+w/2,0.006,cz-d/2],[cx-w/2,0.006,cz-d/2], R_FLOOR(i), MAT.SIGN);
-  FT(-H.x + 3.4, H.z - 1.6, 4.0, 1.0, 0);
-  FT(-H.x + 9.5, -H.z + 4.6, 4.0, 1.0, 1);
-  FT(H.x - 4.5, H.z - 3.2, 4.0, 1.0, 2);
+  if (!narrow) {
+    FT(-H.x + 3.4, H.z - 1.6, 4.0, 1.0, 0);
+    FT(-H.x + 9.5, -H.z + 4.6, 4.0, 1.0, 1);
+    FT(H.x - 4.5, H.z - 3.2, 4.0, 1.0, 2);
+  }
+  // В узком цехе по ТЗ (6.15 × 18.4 м) пол занят проходом и складами:
+  // напольные надписи не рисуем, чтобы не уезжали под стеллажи — информация на столах и в подписях.
 
   const visible = s.stations.filter(st => st.id !== excludeId);
   if (visible.length) {
@@ -436,11 +499,16 @@ F.buildStatic = function (s, excludeId) {
     m.flat((x0+x1)/2, (z0+z1)/2, x1-x0, z1-z0, 0.003, '#4b7ea3', MAT.FLOOR);
     const ln = (ax, az, bx, bz) => m.strip([[ax,az],[bx,bz]], 0.1, 0.007, '#e6b800', MAT.PAINT);
     ln(x0, z0, x1, z0); ln(x0, z1, x1, z1); ln(x0, z0, x0, z1); ln(x1, z0, x1, z1);
-    FT((x0+x1)/2, Math.min(z1 + 0.85, H.z - 0.7), 5.0, 1.25, 3);
+    if (!narrow) FT((x0+x1)/2, Math.min(z1 + 0.85, H.z - 0.7), 5.0, 1.25, 3);
   }
-  m.strip([[-H.x+0.5,H.z-2.25],[H.x-0.5,H.z-2.25]], 0.1, 0.006, '#ffffff', MAT.PAINT);
-  m.strip([[-H.x+0.5,H.z-0.55],[H.x-0.5,H.z-0.55]], 0.1, 0.006, '#ffffff', MAT.PAINT);
-  for (let x = -H.x + 1; x < H.x - 1; x += 2.0) m.strip([[x,H.z-1.4],[x+0.9,H.z-1.4]], 0.08, 0.006, '#e6b800', MAT.PAINT);
+  if (!narrow) {
+    m.strip([[-H.x+0.5,H.z-2.25],[H.x-0.5,H.z-2.25]], 0.1, 0.006, '#ffffff', MAT.PAINT);
+    m.strip([[-H.x+0.5,H.z-0.55],[H.x-0.5,H.z-0.55]], 0.1, 0.006, '#ffffff', MAT.PAINT);
+    for (let x = -H.x + 1; x < H.x - 1; x += 2.0) m.strip([[x,H.z-1.4],[x+0.9,H.z-1.4]], 0.08, 0.006, '#e6b800', MAT.PAINT);
+  } else {
+    // осевая разметка прохода
+    m.strip([[-H.x+0.6,0],[H.x-0.6,0]], 0.06, 0.006, '#e6b800', MAT.PAINT);
+  }
 
   s.warehouses.forEach(w => { if (w.id !== excludeId) warehouse(m, w, s); });
   visible.forEach(st => bench(m, st, s));
@@ -515,10 +583,11 @@ F.drawAndon = function (m, st, t, s) {
   const status = opInfo(s, st.op).status;
   m.push(st.x, st.z, st.a);
   const blink = status === 'bad' ? (Math.sin(t*6) > 0 ? 1 : 0.15) : 1;
-  m.cyl(-0.62, 0.94, -0.28, 0.012, 0.42, '#2b2f33', MAT.METAL, 6);
+  const ax = -0.40, az = -0.24;
+  m.cyl(ax, 0.94, az, 0.011, 0.40, '#2b2f33', MAT.METAL, 6);
   [['#e45468', status === 'bad'],['#e6a23c', status === 'warn'],['#20a477', status === 'ok']].forEach(([c, on], i) => {
     const col = on ? F.C(c).map(v => v*blink) : F.C(c).map(v => v*0.22);
-    m.cyl(-0.62, 1.36 + (2 - i)*0.045, -0.28, 0.034, 0.045, col, on ? MAT.EMIT : MAT.PLASTIC, 10);
+    m.cyl(ax, 1.34 + (2 - i)*0.042, az, 0.03, 0.042, col, on ? MAT.EMIT : MAT.PLASTIC, 10);
   });
   m.pop();
 };
@@ -545,18 +614,6 @@ F.drawCart = function (m, route, t) {
   });
   m.cylAB(-0.26, 0.92, 0.43, 0.26, 0.92, 0.43, 0.014, '#59636e', MAT.METAL, 8);
   if (fwd) { housing(m, 0, 0.63, 0.1, 1.0); housing(m, 0, 0.15, -0.1, 1.0); m.box(0, 0.63, -0.18, 0.3, 0.06, 0.22, '#1f6fb5', MAT.PLASTIC); }
-  m.pop();
-};
-F.drawForklift = function (m, t, H) {
-  const span = H.x - 3, per = span*2/1.4, cyc = per*2 + 8, ph = t%cyc;
-  let x, ang, load;
-  if (ph < per) { x = -span + ph*1.4; ang = -Math.PI/2; load = true; }
-  else if (ph < per + 4) { x = span; ang = -Math.PI/2; load = false; }
-  else if (ph < 2*per + 4) { x = span - (ph - per - 4)*1.4; ang = Math.PI/2; load = false; }
-  else { x = -span; ang = Math.PI/2; load = false; }
-  m.push(x, H.z - 1.4, ang);
-  forkliftBuild(m);
-  if (load) { m.push(0, -1.45, 0); pallet(m, 0, 0, Math.PI/2, 'cartons', rng(9), 1); m.pop(); }
   m.pop();
 };
 F.HEAT_COL = HEAT_COL; F.PROD_COL = PROD_COL; F.LOG_COL = LOG_COL;

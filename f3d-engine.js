@@ -85,24 +85,28 @@ class Mesh {
   constructor(cap) {
     this.buf = new Float32Array((cap || 60000)*36);
     this.n = 0;
-    this.tf = [{ c:1, s:0, x:0, y:0, z:0 }];
+    this.tf = [{ c:1, s:0, x:0, y:0, z:0, kx:1, kz:1 }];
   }
   reset() { this.n = 0; this.tf.length = 1; }
   get t() { return this.tf[this.tf.length-1]; }
-  push(x, z, a, y) {
+  push(x, z, a, y, kx, kz) {
     const p = this.t, c2 = Math.cos(a || 0), s2 = Math.sin(a || 0);
     this.tf.push({
       c: p.c*c2 - p.s*s2, s: p.s*c2 + p.c*s2,
-      x: p.c*x + p.s*z + p.x, z: -p.s*x + p.c*z + p.z, y: p.y + (y || 0)
+      x: p.c*x + p.s*z + p.x, z: -p.s*x + p.c*z + p.z, y: p.y + (y || 0),
+      kx: (p.kx || 1)*(kx || 1), kz: (p.kz || 1)*(kz || 1)
     });
   }
+  /* масштаб по полу: стол 1.6×0.8 м -> реальные 1.0×0.7 м из ТЗ */
+  scale(kx, kz) { this.push(0, 0, 0, 0, kx, kz == null ? kx : kz); }
   pop() { this.tf.pop(); }
   vtx(px, py, pz, nx, ny, nz, col, mat, u, v) {
     if (this.n + 12 > this.buf.length) {
       const nb = new Float32Array(this.buf.length*2); nb.set(this.buf); this.buf = nb;
     }
     const t = this.t, b = this.buf; let i = this.n;
-    b[i++] = t.c*px + t.s*pz + t.x; b[i++] = py + t.y; b[i++] = -t.s*px + t.c*pz + t.z;
+    const lx = px*(t.kx || 1), lz = pz*(t.kz || 1);
+    b[i++] = t.c*lx + t.s*lz + t.x; b[i++] = py + t.y; b[i++] = -t.s*lx + t.c*lz + t.z;
     b[i++] = t.c*nx + t.s*nz; b[i++] = ny; b[i++] = -t.s*nx + t.c*nz;
     b[i++] = col[0]; b[i++] = col[1]; b[i++] = col[2]; b[i++] = u; b[i++] = v; b[i++] = mat;
     this.n = i;
@@ -315,9 +319,9 @@ function program(gl, vs, fs) {
 
 /* ---------- рендерер ---------- */
 F.Renderer = function (canvas) {
-  const gl = canvas.getContext('webgl', { antialias:true, alpha:false, powerPreference:'high-performance', preserveDrawingBuffer:true }) ||
-             canvas.getContext('experimental-webgl');
-  if (!gl) throw new Error('WebGL недоступен');
+  const opts = { antialias:true, alpha:false, powerPreference:'high-performance', preserveDrawingBuffer:true };
+  const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts) || canvas.getContext('webgl2', opts);
+  if (!gl) throw new Error('WebGL недоступен: canvas.getContext("webgl") вернул null (контекст занят другим API или отключён)');
   const R = { gl, canvas, shadows:true };
   const prog = program(gl, VS, FS), sprog = program(gl, SVS, SFS);
   const loc = (p, n) => gl.getUniformLocation(p, n);
@@ -375,12 +379,18 @@ F.Renderer = function (canvas) {
   };
   const bindShadow = (gb) => { gl.bindBuffer(gl.ARRAY_BUFFER, gb.b); gl.vertexAttribPointer(SA, 3, gl.FLOAT, false, 48, 0); };
   R.resize = () => {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    // Вкладка скрыта (display:none у .view) — clientWidth/Height = 0. Не создаём буфер 0x0/2x2,
+    // сообщаем вызывающему, что рисовать пока нельзя: размер подхватится при первом же кадре после показа.
+    if (!cw || !ch) return false;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(2, Math.floor(canvas.clientWidth*dpr)), h = Math.max(2, Math.floor(canvas.clientHeight*dpr));
+    const w = Math.max(2, Math.floor(cw*dpr)), h = Math.max(2, Math.floor(ch*dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    return true;
   };
   R.draw = (f) => {
-    R.resize();
+    if (!f) return false;
+    if (!R.resize()) return false;
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     const lists = [f.stat, f.dyn].concat(f.over ? [f.over] : []);
     if (R.shadows && f.shadows !== false) {
@@ -405,6 +415,7 @@ F.Renderer = function (canvas) {
     Object.values(A).forEach(a => gl.enableVertexAttribArray(a));
     lists.forEach(gb => { if (gb && gb.n) { bindMain(gb); gl.drawArrays(gl.TRIANGLES, 0, gb.n); } });
     Object.values(A).forEach(a => gl.disableVertexAttribArray(a));
+    return true;
   };
   return R;
 };

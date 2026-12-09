@@ -176,38 +176,44 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .f3d-stage{position:relative;height:min(66vh,720px);min-height:480px;border-radius:16px;overflow:hidden;border:1px solid var(--line2);background:#0a1220;margin-top:16px}
 #f3dCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .f3d-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.f3d-lab{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:rgba(9,17,30,.85);border:1px solid var(--line2);font-size:11px;white-space:nowrap;backdrop-filter:blur(4px);transition:border-color .15s}
-.f3d-lab i{width:8px;height:8px;border-radius:50%;flex:none}
-.f3d-lab b{font-size:11px}
-.f3d-lab span{font-family:var(--mono);color:var(--ink2);font-size:10.5px}
+.f3d-lab{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:7px;background:rgba(9,17,30,.92);border:1px solid var(--line2);font-size:10.5px;white-space:nowrap;backdrop-filter:blur(4px);box-shadow:0 3px 12px rgba(0,0,0,.45);transition:border-color .15s}
+.f3d-lab i{width:6px;height:6px;border-radius:50%;flex:none}
+.f3d-lab b{font-size:10.5px;font-weight:800;letter-spacing:.02em}
+.f3d-lab span{font-family:var(--mono);color:var(--ink2);font-size:9.5px}
 .f3d-lab.wh{border-color:rgba(255,176,32,.5)}
-.f3d-lab:hover,.f3d-lab.sel{border-color:var(--cyan);box-shadow:0 0 12px rgba(53,182,255,.4)}
+.f3d-lab:hover,.f3d-lab.sel{border-color:var(--cyan);box-shadow:0 0 12px rgba(53,182,255,.45);z-index:2}
+.f3d-lab.compact{padding:1px 6px;gap:4px}
 .f3d-lab.compact span{display:none}
-.f3d-bar{position:absolute;display:flex;gap:7px;flex-wrap:wrap;align-items:center;max-width:calc(100% - 20px);z-index:5}
-.f3d-tl{top:10px;left:10px}
-.f3d-tr{top:10px;right:10px;justify-content:flex-end}
-.f3d-bar button,.f3d-bar .f3d-seg button{padding:7px 11px;border-radius:8px;border:1px solid var(--line2);background:rgba(13,22,38,.88);color:var(--ink2);font-size:11.5px;font-weight:700;backdrop-filter:blur(6px);transition:.15s}
-.f3d-bar button:hover{border-color:var(--cyan);color:#fff}
-.f3d-bar button.on{background:rgba(53,182,255,.2);border-color:var(--cyan);color:#fff;box-shadow:0 0 10px rgba(53,182,255,.3)}
-.f3d-bar button:disabled{opacity:.35;pointer-events:none}
-.f3d-bar .f3d-danger{border-color:rgba(228,84,104,.55);color:var(--bad)}
+/* Верхняя панель: 4 смысловые группы в потоке — при любой ширине они переносятся, а не наезжают */
+.f3d-toolbar{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;padding:8px;pointer-events:none}
+.f3d-group{pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:5px 7px;border:1px solid var(--line2);border-radius:10px;background:rgba(11,19,33,.9);backdrop-filter:blur(8px);max-width:100%}
+.f3d-group-t{font-size:8.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);white-space:nowrap}
+.f3d-cam{padding:5px 7px;border-radius:7px;border:1px solid var(--line2);background:rgba(13,22,38,.92);color:var(--ink);font-size:11px;font-weight:700;max-width:130px;cursor:pointer}
+.f3d-toolbar button,.f3d-toolbar .f3d-seg button{padding:6px 9px;border-radius:7px;border:1px solid var(--line2);background:rgba(13,22,38,.92);color:var(--ink2);font-size:11px;font-weight:700;transition:.15s}
+.f3d-toolbar button:hover{border-color:var(--cyan);color:#fff}
+.f3d-toolbar button.on{background:rgba(53,182,255,.2);border-color:var(--cyan);color:#fff;box-shadow:0 0 10px rgba(53,182,255,.3)}
+.f3d-toolbar button:disabled{opacity:.35;pointer-events:none}
+.f3d-toolbar .f3d-danger{border-color:rgba(228,84,104,.55);color:var(--bad)}
 .f3d-seg{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--line2)}
 .f3d-seg button{border:none!important;border-radius:0!important}
 .f3d-seg button+button{border-left:1px solid var(--line)!important}
-.f3d-toggle{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:8px;background:rgba(13,22,38,.88);border:1px solid var(--line2);font-size:11.5px;font-weight:700;color:var(--ink2);cursor:pointer;backdrop-filter:blur(6px)}
-.f3d-toggle input{accent-color:var(--cyan);width:14px;height:14px;cursor:pointer}
-.f3d-slider{display:flex;align-items:center;gap:8px;padding:5px 11px;border-radius:8px;background:rgba(13,22,38,.88);border:1px solid var(--line2);font-size:11px;font-weight:700;color:var(--ink2);backdrop-filter:blur(6px)}
-.f3d-slider input{width:90px;height:16px}
-.f3d-slider b{font-family:var(--mono);color:var(--cyan);min-width:44px}
+.f3d-toggle{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:7px;background:rgba(13,22,38,.92);border:1px solid var(--line2);font-size:10.5px;font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.f3d-toggle input{accent-color:var(--cyan);width:12px;height:12px;cursor:pointer}
+.f3d-slider{display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px;background:rgba(13,22,38,.92);border:1px solid var(--line2);font-size:10px;font-weight:800;color:var(--ink3);cursor:pointer}
+.f3d-slider input{width:72px;height:14px}
+.f3d-slider b{font-family:var(--mono);color:var(--cyan);min-width:42px;font-size:10.5px}
 .f3d-hud{position:absolute;left:10px;bottom:10px;z-index:5;background:rgba(9,17,30,.88);border:1px solid var(--line2);border-radius:11px;padding:11px 14px;font-size:11.5px;backdrop-filter:blur(8px);max-width:min(430px,calc(100% - 20px))}
 .f3d-hud .row{display:flex;gap:8px;align-items:center;padding:2.5px 0;color:var(--ink2)}
 .f3d-hud .row b{font-family:var(--mono);color:var(--ink)}
 .f3d-hud .dot{width:9px;height:9px;border-radius:3px;flex:none}
 .f3d-hud .drag{margin-top:6px;padding-top:7px;border-top:1px dashed var(--line2);font-weight:700}
 .f3d-hud .drag.ok{color:var(--green)}.f3d-hud .drag.bad{color:var(--bad)}
+.f3d-hud .hud-step{display:inline-flex;gap:3px;margin-left:auto}
+.f3d-hud .hud-step button{width:18px;height:18px;border-radius:5px;border:1px solid var(--line2);background:rgba(53,182,255,.12);color:var(--cyan);font-size:12px;font-weight:800;line-height:1;padding:0;cursor:pointer}
+.f3d-hud .hud-step button:hover{background:rgba(53,182,255,.3);color:#fff}
 .f3d-legend{display:flex;gap:10px;margin-top:7px;padding-top:7px;border-top:1px dashed var(--line2);flex-wrap:wrap}
 .f3d-legend span{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--ink2)}
-.f3d-panel{position:absolute;top:56px;right:10px;width:300px;max-height:calc(100% - 120px);overflow-y:auto;z-index:6;background:rgba(11,19,33,.94);border:1px solid var(--line2);border-radius:13px;padding:16px;backdrop-filter:blur(10px);animation:viewIn .25s}
+.f3d-panel{position:absolute;top:auto;right:10px;bottom:78px;width:300px;max-height:calc(100% - 180px);overflow-y:auto;z-index:7;background:rgba(11,19,33,.94);border:1px solid var(--line2);border-radius:13px;padding:16px;backdrop-filter:blur(10px);animation:viewIn .25s}
 .f3d-panel .x{position:absolute;top:9px;right:9px;width:26px;height:26px;border-radius:7px;border:1px solid var(--line2);background:transparent;color:var(--ink2);font-size:14px}
 .f3d-panel .x:hover{color:#fff;border-color:var(--cyan)}
 .f3d-panel .eb{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--cyan);text-transform:uppercase;margin-bottom:6px}
@@ -224,7 +230,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .f3d-panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .f3d-panel .btnrow{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 .f3d-hint{position:absolute;bottom:10px;right:10px;z-index:4;font-size:10.5px;color:var(--ink3);background:rgba(9,17,30,.7);padding:6px 11px;border-radius:8px;max-width:340px;text-align:right;backdrop-filter:blur(4px)}
+@media (max-width:780px){
+  .f3d-toolbar{padding:6px;gap:5px}
+  .f3d-group{padding:4px 5px;gap:4px}
+  .f3d-group-t{display:none}
+  .f3d-toolbar button,.f3d-toolbar .f3d-seg button{padding:5px 7px;font-size:10.5px}
+  .f3d-cam{max-width:112px;font-size:10.5px}
+  .f3d-slider input{width:56px}
+  .f3d-panel{width:min(300px,calc(100% - 20px));bottom:70px;max-height:calc(100% - 160px)}
+  .f3d-hint{display:none}
+}
 .f3d-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;background:var(--bg2);z-index:10}
+.f3d-fallback[hidden]{display:none!important}
 .f3d-fallback p{color:var(--ink2);font-size:13px;margin-top:8px;max-width:420px}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:100;display:none;align-items:center;gap:14px;background:linear-gradient(135deg,#12233b,#0e1a2e);border:1px solid var(--cyan);border-radius:12px;padding:13px 18px;font-size:13px;font-weight:600;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 20px rgba(53,182,255,.25);max-width:min(560px,92vw)}
 #toast button{padding:6px 13px;border-radius:8px;border:none;background:var(--amber);color:#241500;font-weight:800;font-size:12px}
@@ -330,6 +347,28 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .fc-res b{font-family:var(--mono);font-size:17px}
 .lack-list{list-style:none;margin:10px 0}
 .lack-list li{padding:8px 12px;border-left:3px solid var(--warn);background:rgba(230,162,60,.06);border-radius:0 8px 8px 0;margin-bottom:6px;font-size:12px;color:var(--ink2)}
+.planbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(120deg,rgba(53,182,255,.10),rgba(13,22,38,.55));margin:0 0 14px}
+.planbar .t{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink2);text-transform:uppercase}
+.planbar input{width:92px;background:var(--bg2);border:1px solid var(--line2);color:var(--ink);border-radius:9px;padding:9px 10px;font-size:15px;font-family:var(--mono);font-weight:800;text-align:center;outline:none;transition:.15s}
+.planbar input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(53,182,255,.15)}
+.planbar .hint{margin-left:auto;font-size:10.5px;color:var(--ink3)}
+/* ---- универсальный конструктор: инлайн-редакторы, переключатели, своё решение ---- */
+.inl{width:100%;min-width:90px;background:var(--bg2);border:1px solid var(--line2);color:var(--ink);border-radius:7px;padding:5px 7px;font-size:12px;outline:none;transition:.15s}
+.inl:hover{border-color:var(--line)}
+.inl:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(53,182,255,.15)}
+.inl.num{width:76px;text-align:right;font-family:var(--mono)}
+.seg-toggle{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:var(--panel2)}
+.seg-toggle button{padding:7px 11px;border:none;background:transparent;color:var(--ink2);font-size:11.5px;font-weight:700;cursor:pointer;transition:.15s}
+.seg-toggle button+button{border-left:1px solid var(--line2)}
+.seg-toggle button:hover{color:#fff}
+.seg-toggle button.on{background:rgba(53,182,255,.2);color:#fff}
+.mini-sel{padding:6px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);font-size:11.5px;font-weight:700;cursor:pointer}
+.cust-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
+.opt-sub{font-size:11.5px;color:var(--ink3);margin:-4px 0 10px;padding-left:2px}
+.opt-custom-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.opt-tag{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(53,182,255,.08);border:1px solid rgba(53,182,255,.3);font-size:11.5px;color:var(--ink2)}
+.opt-tag .x{width:18px;height:18px;border-radius:5px;border:1px solid var(--line2);background:transparent;color:var(--ink3);font-size:12px;line-height:1;padding:0;cursor:pointer}
+.opt-tag .x:hover{color:var(--bad);border-color:var(--bad)}
 /* ---- Этап 2: отчёт ---- */
 .report-sheet{background:#f6f8fb;color:#182230;border-radius:14px;padding:34px 38px;margin-top:18px;box-shadow:0 14px 50px rgba(0,0,0,.5);font-size:12.5px;line-height:1.55}
 .rep-head{display:flex;gap:16px;align-items:flex-start;border-bottom:3px solid #1479bd;padding-bottom:16px;margin-bottom:20px;flex-wrap:wrap}
@@ -376,7 +415,6 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
   h2.title{font-size:20px}
   .grid3,.vgrid,.bn-explain,.fc-res,.rep-maps,.rep-kpis{grid-template-columns:1fr}
   .f3d-stage{height:60vh;min-height:420px}
-  .f3d-tr{top:auto;bottom:64px;right:10px}
   .f3d-panel{top:auto;bottom:0;right:0;left:0;width:100%;max-height:52%;border-radius:14px 14px 0 0}
   .f3d-hint{display:none}
   .topbar{padding:10px 14px;gap:8px}
@@ -423,7 +461,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
     <span class="crumb">Производство / <b id="crumb">Главная</b></span>
     <span class="sp"></span>
     <span class="chip ctx" id="ctxChip" title="Текущий контекст модели" onclick="App.go('whatif')">AS-IS</span>
-    <span class="chip shift" id="productChip">VENTO-C · Смена 1</span>
+    <span class="chip shift" id="productChip">VENTO-C · план 10 / 20 мин</span>
     <span class="chip demo">DEMO · ДАННЫЕ ПРИМЕРНЫЕ</span>
     <span id="clock">--:--:--</span>
   </header>
@@ -446,9 +484,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
       <div class="kpis" id="kpiHome"></div>
       <div class="sec"><div class="sec-head"><div><h3>Финансовый эффект текущей модели</h3><p>Относительно защищённого базового варианта AS-IS</p></div><span class="sp"></span><span class="tag hypo">ГИПОТЕЗА · модельные значения</span></div>
         <div class="fin-grid" id="finHome"></div>
-        <div class="model-note">Все финансовые показатели — расчётная оценка прототипа (22 смены/мес, маржа из настроек). Не является бухгалтерским прогнозом.</div>
+        <div class="model-note">Все финансовые показатели — расчётная оценка прототипа (22 плановых окна/мес, маржа из настроек). Не является бухгалтерским прогнозом.</div>
       </div>
-      <div class="sec"><div class="sec-head"><div><h3>Прогноз выполнения плана</h3><p>Сменный план из настроек · ограничение по узкому месту и комплектующим</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span><button class="btn sm" onclick="App.go('whatif')">Калькулятор прогноза →</button></div>
+      <div class="sec"><div class="sec-head"><div><h3>План выпуска · успевает ли цех</h3><p>План «N изделий за M минут» · ограничение по узкому месту и комплектующим</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span><button class="btn sm" onclick="App.go('whatif')">Калькулятор прогноза →</button></div>
+        <div class="planbar">
+          <span class="t">Выпустить</span>
+          <input type="number" id="planQtyHome" min="1" max="100000" step="1" value="10" title="Количество изделий">
+          <span class="t">изделий за</span>
+          <input type="number" id="planMinHome" min="1" max="1440" step="1" value="20" title="Время, минут">
+          <span class="t">минут</span>
+          <span class="tag calc" id="planTaktHome">такт 120 с</span>
+          <span class="hint">целевой такт = минуты × 60 / изделия</span>
+        </div>
         <div id="fcHome"></div>
       </div>
       <div class="sec">
@@ -467,13 +514,16 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 
     <!-- 3D-ЦЕХ -->
     <section class="view" id="shop3d">
-      <div class="kicker">Интерактивная модель · редактирование планировки</div>
-      <h2 class="title">3D-цех сборки VENTO-C</h2>
-      <p class="sub">Перетаскивайте столы и склады мышью по полу. Недопустимые позиции подсвечиваются красным и не сохраняются. Все изменения попадают в текущий сценарий и пересчитывают всю линию.</p>
+      <div class="kicker">Интерактивная модель · редактирование планировки и операций</div>
+      <h2 class="title" id="shopTitle">3D-цех · цифровой двойник участка</h2>
+      <p class="sub">Перетаскивайте столы и склады мышью по полу. Недопустимые позиции подсвечиваются красным и не сохраняются. Названия операций, нормативы, рабочие места и единицу выпуска можно менять прямо в таблице — все изменения пересчитывают линию.</p>
       <div class="f3d-stage" id="f3dStage"><canvas id="f3dCanvas"></canvas></div>
       <div class="sec">
-        <div class="sec-head"><div><h3>Планирование · технологический маршрут</h3></div><span class="sp"></span><span class="tag calc" id="planSummary">—</span></div>
-        <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>№</th><th>Операция</th><th>Норматив <span class="tag fact">ФАКТ</span></th><th>Операторы</th><th>Эффект. время <span class="tag calc">РАСЧЁТ</span></th><th>Откл. от такта</th><th>X / Z</th><th>Статус</th><th></th></tr></thead><tbody id="planRows"></tbody></table></div>
+        <div class="sec-head"><div><h3>Планирование · технологический маршрут</h3><p>Название операции, норматив, рабочее место — редактируются на месте</p></div><span class="sp"></span>
+          <span class="seg-toggle" title="Режим модели"><button data-mode="demo">Демо-пример</button><button data-mode="free">Своё производство</button></span>
+          <select id="unitSel" class="mini-sel" title="Единица выпуска" onchange="App.setUnit(this.value)"></select>
+          <span class="tag calc" id="planSummary">—</span></div>
+        <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>№</th><th>Операция</th><th>Норматив <span class="tag fact">ФАКТ</span></th><th>Операторы</th><th>Эффект. время <span class="tag calc">РАСЧЁТ</span></th><th>Откл. от такта</th><th>Рабочее место</th><th>X / Z</th><th>Статус</th><th></th></tr></thead><tbody id="planRows"></tbody></table></div>
       </div>
       <div class="sec">
         <div class="sec-head"><div><h3>Оборудование и рабочие места</h3></div><span class="sp"></span><span class="tag fact">ФАКТ</span><span class="tag calc">РАСЧЁТ</span></div>
@@ -487,22 +537,37 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
       <h2 class="title">Аналитика участка</h2>
       <p class="sub">Узкие места, очереди незавершённого производства, балансировка операторов и контроль комплектующих — всё из единого состояния модели.</p>
       <div class="kpis" id="anKpis"></div>
+      <div class="sec" style="margin-top:18px"><div class="sec-head"><div><h3>План выпуска · сводка по цеху</h3><p>Целевой такт = (минуты × 60) / изделия · реальный выпуск с учётом узкого места</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div>
+        <div class="planbar">
+          <span class="t">Выпустить</span>
+          <input type="number" id="planQtyAn" min="1" max="100000" step="1" value="10" title="Количество изделий">
+          <span class="t">изделий за</span>
+          <input type="number" id="planMinAn" min="1" max="1440" step="1" value="20" title="Время, минут">
+          <span class="t">минут</span>
+          <span class="tag calc" id="planTaktAn">такт 120 с</span>
+          <span class="hint">тот же план, что и на «Главной» и в «Настройках»</span>
+        </div>
+        <div id="anPlan"></div>
+      </div>
       <div class="sec"><div class="sec-head"><div><h3>Ограничитель потока · управленческое объяснение</h3><p>Где копится очередь, что делать и какой будет результат</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div>
         <div id="bnHero"></div>
       </div>
-      <div class="sec"><div class="sec-head"><div><h3>Контроль очередей</h3><p>Накопление НЗП перед постами за смену, шт. · клик по посту — открыть в 3D</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div>
+      <div class="sec"><div class="sec-head"><div><h3>Контроль очередей</h3><p>Накопление НЗП перед постами за план, шт. · клик по посту — открыть в 3D</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div>
         <div class="qflow" id="queueFlow"></div>
         <div id="queueList" style="margin-top:10px"></div>
+      </div>
+      <div class="sec"><div class="sec-head"><div><h3>Логистика · подвоз деталей</h3><p>Число логистов: цикл подвоза сокращается, оплата труда растёт</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div>
+        <div id="logPanel"></div>
       </div>
       <div class="sec"><div class="sec-head"><div><h3>Балансировка операторов</h3><p>Равномерность загрузки и рекомендации по перестановке</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span><span class="tag hypo">ГИПОТЕЗА · эффект</span></div>
         <div id="balPanel"></div>
       </div>
-      <div class="sec"><div class="sec-head"><div><h3>Контроль комплектующих</h3><p>Запас комплектов на операциях относительно сменной потребности</p></div><span class="sp"></span><span class="tag fact">ФАКТ · DEMO</span><span class="tag calc">РАСЧЁТ · покрытие</span></div>
+      <div class="sec"><div class="sec-head"><div><h3>Контроль комплектующих</h3><p>Запас комплектов на операциях относительно потребности плана</p></div><span class="sp"></span><span class="tag fact">ФАКТ · DEMO</span><span class="tag calc">РАСЧЁТ · покрытие</span></div>
         <div class="stock-grid" id="stockGrid"></div>
       </div>
       <div class="sec"><div class="sec-head"><div><h3>Финансовая аналитика</h3><p>Текущая модель против AS-IS</p></div><span class="sp"></span><span class="tag hypo">ГИПОТЕЗА</span></div>
         <div class="fin-grid" id="finAnalytics"></div>
-        <div class="model-note">Модельные значения: 22 смены/мес; экономия себестоимости = труд + перемещения; маржа — из настроек.</div>
+        <div class="model-note">Модельные значения: 22 плановых окна/мес; экономия себестоимости = труд + перемещения; маржа — из настроек.</div>
       </div>
       <div class="grid2" style="margin-top:18px">
         <div class="sec" style="margin-top:0"><div class="sec-head"><div><h3>Норматив vs эффективное время</h3><p>Белая риска — такт</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div><div id="anBars"></div></div>
@@ -516,15 +581,24 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 
     <!-- ОПТИМИЗАЦИЯ -->
     <section class="view" id="optimization">
-      <div class="kicker">Каталог улучшений · 10 операций × 3 варианта</div>
-      <h2 class="title">Оптимизация каждой операции</h2>
-      <p class="sub">Для каждого РМ — три модельных варианта улучшения. Коэффициент эффективности = экономия времени на 10 000 ₽ затрат; самый выгодный подсвечен. Применение пересчитывает всю линию и предупреждает о переносе узкого места.</p>
-      <div class="sec"><div class="sec-head"><div><h3>Состояние линии</h3></div><span class="sp"></span><span class="tag calc" id="optSummary">—</span></div>
+      <div class="kicker">Универсальный конструктор улучшений · 3 категории Lean на каждое РМ</div>
+      <h2 class="title">Оптимизация рабочих мест</h2>
+      <p class="sub">Для каждого поста — три универсальные категории Lean (организационная, технологическая, логистическая) с автоматической подстановкой названия операции, плюс своё решение с любой экономией и стоимостью. Коэффициент эффективности = экономия секунд на 10 000 ₽ затрат; самый выгодный вариант подсвечен.</p>
+      <div class="sec"><div class="sec-head"><div><h3>Состояние линии</h3></div><span class="sp"></span><span class="tag calc" id="optHint">—</span><span class="tag calc" id="optSummary">—</span></div>
         <div id="optShiftWarn"></div>
         <div style="overflow-x:auto"><table class="tbl ba-table"><thead><tr><th>Операция</th><th>AS-IS, с</th><th>Текущее, с</th><th>Δ, с</th><th>Загрузка</th><th>Статус</th></tr></thead><tbody id="optBA"></tbody></table></div>
       </div>
-      <div class="sec"><div class="sec-head"><div><h3>Варианты улучшений по рабочим местам</h3><p>★ — максимальный коэффициент эффективности</p></div><span class="sp"></span><span class="tag hypo">ГИПОТЕЗА · до применения</span></div>
+      <div class="sec"><div class="sec-head"><div><h3>Варианты улучшений по рабочим местам</h3><p>★ — максимальный коэффициент эффективности · название операции подставляется автоматически</p></div><span class="sp"></span><span class="tag hypo">ГИПОТЕЗА · до применения</span></div>
         <div id="optCatalog"></div>
+      </div>
+      <div class="sec"><div class="sec-head"><div><h3>＋ Своё решение</h3><p>Любое улучшение для любого рабочего места: название, экономия в секундах, стоимость внедрения</p></div><span class="sp"></span><span class="tag fact">СВОЁ</span></div>
+        <div class="cust-form">
+          <div class="fld"><label>Рабочее место</label><select id="custStation"></select></div>
+          <div class="fld"><label>Название улучшения</label><input type="text" id="custTitle" placeholder="Например: кассета-питатель и ориентированная подача"></div>
+          <div class="fld"><label>Экономия, с</label><input type="number" id="custSec" min="1" max="3600" step="1" value="10"></div>
+          <div class="fld"><label>Стоимость внедрения, ₽</label><input type="number" id="custCost" min="0" step="1000" value="15000"></div>
+          <div class="fld"><button class="btn primary" style="width:100%" onclick="AppOpt.addCustom()">＋ Добавить своё решение</button></div>
+        </div>
       </div>
       <div class="sec"><div class="sec-head"><div><h3>Журнал применённых улучшений</h3><p>Инвестиции учтены в финансовой модели сценария</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span></div>
         <div id="optLedger"></div>
@@ -545,26 +619,32 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
           <button class="btn amber" id="scnSave">💾 Сохранить</button>
           <button class="btn" id="scnDiscard">↺ Откатить черновик</button>
           <button class="btn ghost" id="scnAsIs">🛡 Вернуться к AS-IS</button>
+          <button class="btn" onclick="App.exportJSON()" title="Сохранить всю модель цеха в файл">⬇ Сохранить модель цеха (.json)</button>
+          <button class="btn ghost" onclick="App.importJSON()" title="Загрузить модель цеха из файла">⬆ Загрузить модель цеха (.json)</button>
         </div>
         <div class="scn-pills" id="scnPills"></div>
       </div>
       <div class="sec">
         <div class="sec-head"><div><h3>Сводное сравнение сценариев с AS-IS</h3></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span><button class="btn sm" id="scnExport">⇩ CSV</button></div>
-        <div style="overflow-x:auto"><table class="tbl cmp-table"><thead><tr><th>Вариант</th><th>Цикл, с (Δ%)</th><th>Маршрут, м</th><th>РМ</th><th>Операторы</th><th>Инвестиции, ₽</th><th>Выпуск/смена</th><th>Окупаемость</th></tr></thead><tbody id="scnCompare"></tbody></table></div>
+        <div style="overflow-x:auto"><table class="tbl cmp-table"><thead><tr><th>Вариант</th><th>Цикл, с (Δ%)</th><th>Маршрут, м</th><th>РМ</th><th>Операторы</th><th>Логисты</th><th>Инвестиции, ₽</th><th>Выпуск/план</th><th>Окупаемость</th></tr></thead><tbody id="scnCompare"></tbody></table></div>
       </div>
       <div class="sec">
         <div class="sec-head"><div><h3>Финансовая модель текущего сценария</h3><p>Оборудование + установка + организация РМ</p></div><span class="sp"></span><span class="tag hypo">ГИПОТЕЗА · модельные значения</span></div>
         <div class="fin-grid" id="scnFinance"></div>
-        <div class="model-note">Дополнительные инвестиции = стоимость оборудования параллельных постов + 15% установка + 25 000 ₽ организация на пост. Окупаемость = инвестиции / (Δвыпуск × маржа + экономия себестоимости × выпуск) × 22 смены.</div>
+        <div class="model-note">Дополнительные инвестиции = стоимость оборудования параллельных постов + 15% установка + 25 000 ₽ организация на пост. Окупаемость = инвестиции / (Δвыпуск × маржа + экономия себестоимости × выпуск) × 22 плановых окна.</div>
       </div>
       <div class="sec">
         <div class="sec-head"><div><h3>Калькулятор прогнозирования выпуска</h3><p>Успеет ли цех выполнить план и каких ресурсов не хватает</p></div><span class="sp"></span><span class="tag calc">РАСЧЁТ</span><span class="tag hypo">ГИПОТЕЗА · +операторы</span></div>
         <div class="fc-grid">
           <div>
-            <div class="fld"><label>План выпуска, изделий</label><input type="number" id="fcPlan" value="100" min="1" max="100000"></div>
-            <div class="fld"><label>Рабочее время в смену, ч</label><input type="number" id="fcHours" value="8" min="1" max="24" step="0.5"></div>
-            <div class="fld"><label>Горизонт планирования</label><select id="fcHorizon"><option value="shift">Смена</option><option value="week">Неделя · 5 смен</option><option value="month">Месяц · 22 смены</option></select></div>
+            <div class="fld"><label>План выпуска, изделий</label><input type="number" id="fcPlan" value="10" min="1" max="100000"></div>
+            <div class="fld"><label>Время на план, минут</label><input type="number" id="fcHours" value="20" min="1" max="1440" step="1"></div>
+            <div class="fld"><label>Горизонт планирования</label><select id="fcHorizon"><option value="shift">Заданное время плана</option><option value="week">Неделя · 5 планов</option><option value="month">Месяц · 22 плана</option></select></div>
             <div class="fld"><label>Число операторов на участке</label><input type="number" id="fcOps" value="10" min="1" max="48"><small id="fcOpsHint">Текущее число: —</small></div>
+            <div class="fld"><label>Логисты, чел.</label>
+              <span class="stepper" title="Больше логистов — короче цикл подвоза, но выше расходы"><button type="button" onclick="App.logistAdj(-1)">−</button><b id="logistValWf">1</b><button type="button" onclick="App.logistAdj(1)">+</button></span>
+              <small id="logistHintWf">1 логист = базовый AS-IS · каждый следующий: −22% цикла подвоза и +ставка к расходам</small>
+            </div>
             <button class="btn ghost sm" id="fcReset" style="width:100%">↺ Сбросить параметры</button>
           </div>
           <div id="fcOut"></div>
@@ -598,8 +678,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
       <div class="sec no-print">
         <div class="sec-head"><div><h3>Модель состояния (JSON)</h3></div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button class="btn" onclick="App.exportJSON()">⬇ Экспорт модели JSON</button>
-          <label class="btn ghost" style="cursor:pointer">⬆ Импорт модели JSON<input type="file" id="jsonImport" accept=".json,application/json" style="display:none"></label>
+          <button class="btn" onclick="App.exportJSON()">⬇ Сохранить модель цеха (.json)</button>
+          <label class="btn ghost" style="cursor:pointer">⬆ Загрузить модель цеха (.json)<input type="file" id="jsonImport" accept=".json,application/json" style="display:none"></label>
         </div>
       </div>
       <div class="sec report-print">
@@ -620,22 +700,39 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
       <div class="grid2" style="margin-top:20px">
         <div class="sec" style="margin-top:0">
           <div class="sec-head"><div><h3>Производственная модель</h3></div><span class="tag fact">ФАКТ</span></div>
-          <div class="fld"><label>Название изделия</label><input type="text" id="setProduct" value="VENTO-C"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-            <div class="fld"><label>Целевой такт, сек</label><input type="number" id="setTakt" value="120" min="10" max="600"></div>
-            <div class="fld"><label>План выпуска за смену, шт.</label><input type="number" id="setPlan" value="240" min="1" max="5000"></div>
+          <div class="fld"><label>Название изделия (код)</label><input type="text" id="setProduct" value="VENTO-C"></div>
+          <div class="fld"><label>Название производства на баннере</label><input type="text" id="setProductName" value="Пульт управления регулятора давления газа" placeholder="Например: Участок сборки VENTO-C"></div>
+          <div class="fld"><label>Режим модели</label>
+            <span class="seg-toggle"><button data-mode="demo">Демо-пример</button><button data-mode="free">Своё производство</button></span>
+            <small>Свободный конструктор: переименуйте операции и рабочие места, задайте нормативы и единицу выпуска</small>
+          </div>
+          <div class="fld"><label>Единица выпуска</label><select id="setUnit" onchange="App.setUnit(this.value)"></select><small>шт., кг, упак., л, м — подписывает план, KPI и отчёты</small></div>
+          <div class="planbar">
+            <span class="t">Выпустить</span>
+            <input type="number" id="planQtySet" min="1" max="100000" step="1" value="10" title="Количество изделий">
+            <span class="t">изделий за</span>
+            <input type="number" id="planMinSet" min="1" max="1440" step="1" value="20" title="Время, минут">
+            <span class="t">минут</span>
+            <span class="tag calc" id="planTaktSet">такт 120 с</span>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-            <div class="fld"><label>Длительность смены, ч</label><input type="number" id="setShift" value="8" min="1" max="24" step="0.5"></div>
             <div class="fld"><label>Стоимость нормо-часа, ₽</label><input type="number" id="setRate" value="900" min="0" step="50"></div>
+            <div class="fld"><label>Маржинальный доход с изделия, ₽</label><input type="number" id="setMargin" value="3000" min="0" step="100"></div>
           </div>
-          <div class="fld"><label>Маржинальный доход с изделия, ₽</label><input type="number" id="setMargin" value="3000" min="0" step="100"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="fld"><label>Логисты, чел.</label>
+              <span class="stepper" title="Количество пеших логистов на тележках"><button type="button" onclick="App.logistAdj(-1)">−</button><b id="logistValSet">1</b><button type="button" onclick="App.logistAdj(1)">+</button></span>
+              <small id="logistHintSet">1 чел. — базовый AS-IS</small>
+            </div>
+            <div class="fld"><label>Ставка логиста, ₽/час</label><input type="number" id="setLogistRate" value="800" min="0" step="50"></div>
+          </div>
+          <div id="planSetSummary" style="margin-top:6px"></div>
         </div>
         <div class="sec" style="margin-top:0">
           <div class="sec-head"><div><h3>Цех и логистика</h3></div><span class="tag fact">ФАКТ</span></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-            <div class="fld"><label>Длина цеха, м</label><input type="number" id="setLen" value="40" min="24" max="60"></div>
-            <div class="fld"><label>Ширина цеха, м</label><input type="number" id="setWid" value="22" min="14" max="30"></div>
+            <div class="fld"><label>Длина цеха, м</label><input type="number" id="setLen" value="18.4" min="6" max="120" step="0.1"></div>
+            <div class="fld"><label>Ширина цеха, м</label><input type="number" id="setWid" value="6.15" min="4" max="60" step="0.05"></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
             <div class="fld"><label>Скорость логиста, м/с</label><input type="number" id="setLogSpeed" value="1.2" min="0.3" max="3" step="0.1"></div>
@@ -648,6 +745,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
             <button class="btn primary" id="setSave">Сохранить параметры</button>
             <button class="btn" id="setResetLayout">↺ Сброс планировки к AS-IS</button>
+            <button class="btn" onclick="App.exportJSON()">⬇ Сохранить модель цеха (.json)</button>
+            <button class="btn ghost" onclick="App.importJSON()">⬆ Загрузить модель цеха (.json)</button>
             <button class="btn danger" id="setResetAll">Сбросить всё</button>
           </div>
           <p style="font-size:11.5px;color:var(--ink3);margin-top:10px" id="setStatus"></p>

@@ -3,6 +3,7 @@
 (function () {
 'use strict';
 const S = window.AppState, C = window.AppCalc;
+const U = () => (window.AppOps ? window.AppOps.unit(S) : 'шт.');
 let repSel = 'current';
 
 function getData() {
@@ -69,7 +70,11 @@ function build() {
     ['Маршрут изделия, м', before.routes.product.len.toFixed(1), after.routes.product.len.toFixed(1)],
     ['Время перемещения изделия, с', Math.round(before.routes.product.time), Math.round(after.routes.product.time)],
     ['Цикл логиста, м', before.routes.log.len.toFixed(1), after.routes.log.len.toFixed(1)],
-    ['Время логиста, с', Math.round(before.routes.log.time), Math.round(after.routes.log.time)],
+    ['Время логиста (1 чел.), с', Math.round(before.logistics ? before.logistics.baseCycle : before.routes.log.time), Math.round(after.logistics ? after.logistics.baseCycle : after.routes.log.time)],
+    ['Цикл подвоза с учётом логистов, с', Math.round(before.logistics ? before.logistics.cycle : before.routes.log.time), Math.round(after.logistics ? after.logistics.cycle : after.routes.log.time)],
+    ['Интервал подвоза к посту, с', Math.round(before.logistics ? before.logistics.wait : 0), Math.round(after.logistics ? after.logistics.wait : 0)],
+    ['Логистов, чел.', (before.logistics ? before.logistics.count : 1), (after.logistics ? after.logistics.count : 1)],
+    ['Оплата труда логистов, ₽/план', Math.round(before.econ.logistShiftCost || 0), Math.round(after.econ.logistShiftCost || 0)],
     ['Длинные участки (&gt;'+data.economics.heatRed+' м)', before.routes.product.segs.filter(x=>x.level==='bad').length+before.routes.log.segs.filter(x=>x.level==='bad').length, after.routes.product.segs.filter(x=>x.level==='bad').length+after.routes.log.segs.filter(x=>x.level==='bad').length]
   ].map(r => { const dv = +r[2]-+r[1]; return [r[0], r[1], r[2], '<span class="'+(dv<0?'good':dv>0?'badc':'')+'">'+(dv>0?'+':'')+(Math.abs(dv)<10?dv.toFixed(1):Math.round(dv))+'</span>']; });
   const outDp = before.outputShift ? (after.outputShift-before.outputShift)/before.outputShift*100 : 0;
@@ -84,8 +89,8 @@ function build() {
     '<div class="stamp">DEMO · МОДЕЛЬНЫЕ ЗНАЧЕНИЯ</div></div>'+
 
   '<div class="rep-sec"><h3>1. Исходное состояние (AS-IS)</h3>'+
-    '<div class="rep-kpis"><div><small>Рабочих мест</small><b>'+window.ASIS_DATA.stations.length+'</b></div><div><small>Операторов</small><b>'+before.operatorsTotal+'</b></div><div><small>Цикл линии</small><b>'+Math.round(before.cycle)+' с</b></div><div><small>Выпуск / смену</small><b>'+before.outputShift+' шт.</b></div></div>'+
-    '<p>Цех '+window.ASIS_DATA.hall.length+' × '+window.ASIS_DATA.hall.width+' м, такт '+window.ASIS_DATA.economics.takt+' с, смена '+window.ASIS_DATA.economics.shiftHours+' ч. Маршрут изделия '+before.routes.product.len.toFixed(1)+' м, цикл логиста '+before.routes.log.len.toFixed(1)+' м. Себестоимость обработки '+fmt(before.econ.unitCost)+' ₽/изд. Баланс линии '+Math.round(before.balance)+'%.</p></div>'+
+    '<div class="rep-kpis"><div><small>Рабочих мест</small><b>'+window.ASIS_DATA.stations.length+'</b></div><div><small>Операторов</small><b>'+before.operatorsTotal+'</b></div><div><small>Логистов</small><b>'+(before.logistics?before.logistics.count:1)+'</b></div><div><small>Цикл линии</small><b>'+Math.round(before.cycle)+' с</b></div><div><small>Выпуск / план</small><b>'+before.outputShift+' '+U()+'</b></div></div>'+
+    '<p>Цех '+window.ASIS_DATA.hall.length+' × '+window.ASIS_DATA.hall.width+' м, такт '+window.ASIS_DATA.economics.takt+' с, план '+window.ASIS_DATA.economics.planQty+' изд. за '+window.ASIS_DATA.economics.planMinutes+' мин. Маршрут изделия '+before.routes.product.len.toFixed(1)+' м, цикл логиста '+before.routes.log.len.toFixed(1)+' м'+(before.logistics?(' (логистов: '+before.logistics.count+', интервал подвоза '+Math.round(before.logistics.wait)+' с)'):'')+'. Себестоимость обработки '+fmt(before.econ.unitCost)+' ₽/изд. (в т.ч. логистика '+fmt(before.econ.logistCost||0)+' ₽/изд.). Баланс линии '+Math.round(before.balance)+'%.</p></div>'+
 
   '<div class="rep-sec"><h3>2. Обнаруженные проблемы</h3>'+
     tbl(['Проблема','Описание'], issues.map(i => [esc(i.title), esc(i.desc)]))+'</div>'+
@@ -94,7 +99,7 @@ function build() {
 
   '<div class="rep-sec"><h3>4. Изменения времени по 10 операциям</h3>'+
     tbl(['Операция','AS-IS, с','После, с','Изменение','Загрузка'], dOps)+
-    '<p>Цикл линии: <b>'+Math.round(before.cycle)+' → '+Math.round(after.cycle)+' с</b>. Выпуск за смену: <b>'+before.outputShift+' → '+after.outputShift+' шт.</b> Узкое место после: '+(after.bottleneck?'РМ-'+String(after.bottleneck.op).padStart(2,'0')+' ('+Math.round(after.bottleneck.eff)+' с)':'—')+'.</p></div>'+
+    '<p>Цикл линии: <b>'+Math.round(before.cycle)+' → '+Math.round(after.cycle)+' с</b>. Выпуск за план: <b>'+before.outputShift+' → '+after.outputShift+' '+U()+'</b> Узкое место после: '+(after.bottleneck?'РМ-'+String(after.bottleneck.op).padStart(2,'0')+' ('+Math.round(after.bottleneck.eff)+' с)':'—')+'.</p></div>'+
 
   '<div class="rep-sec"><h3>5. Изменение логистических маршрутов</h3>'+
     tbl(['Показатель','AS-IS','После','Δ'], routeRows)+'</div>'+
@@ -110,25 +115,28 @@ function build() {
       ['Улучшения: установка', fmt(improvements.reduce((a,r)=>a+(r.cost.install||0),0))],
       ['Улучшения: организация работ', fmt(improvements.reduce((a,r)=>a+(r.cost.org||0),0))],
       ['Новые посты: оборудование + установка (15%) + организация', fmt(fin.invest.stationTotal)],
+      ['Оплата труда логистов за план (AS-IS → TO-BE)', fmt(Math.round(before.econ.logistShiftCost||0))+' → '+fmt(Math.round(after.econ.logistShiftCost||0))],
       ['<b>Итого инвестиции</b>', '<b>'+fmt(fin.invest.total)+'</b>']
     ])+'</div>'+
 
   '<div class="rep-sec"><h3>8. Ожидаемая экономия</h3>'+
     tbl(['Показатель','Значение'], [
       ['Экономия себестоимости на изделие', '<span class="'+(fin.savingsPerUnit>=0?'good':'badc')+'">'+(fin.savingsPerUnit>=0?'−':'+')+fmt(Math.abs(fin.savingsPerUnit))+' ₽</span> ('+fmt(before.econ.unitCost)+' → '+fmt(after.econ.unitCost)+')'],
-      ['Дополнительный выпуск', (fin.addOutput>=0?'+':'')+fin.addOutput+' шт./смену'],
-      ['Маржинальный эффект', fmt(fin.monthlyEffect)+' ₽/мес (22 смены)'],
-      ['Маржа за смену', fmt(before.econ.marginShift)+' → '+fmt(after.econ.marginShift)+' ₽']
+      ['Логисты, чел.', (before.logistics?before.logistics.count:1)+' → '+(after.logistics?after.logistics.count:1)+' <span style="color:#5a6b7e">(интервал подвоза '+(before.logistics?Math.round(before.logistics.wait):0)+' → '+(after.logistics?Math.round(after.logistics.wait):0)+' с)</span>'],
+      ['Логистика в себестоимости', fmt(before.econ.logistCost||0)+' → '+fmt(after.econ.logistCost||0)+' ₽/изд.'],
+      ['Дополнительный выпуск', (fin.addOutput>=0?'+':'')+fin.addOutput+' '+U()+'/план'],
+      ['Маржинальный эффект', fmt(fin.monthlyEffect)+' ₽/мес (22 плановых окна)'],
+      ['Маржа за план', fmt(before.econ.marginShift)+' → '+fmt(after.econ.marginShift)+' ₽']
     ])+'</div>'+
 
   '<div class="rep-sec"><h3>9. Срок окупаемости</h3>'+
     '<p>Инвестиции <b>'+fmt(fin.invest.total)+' ₽</b> / месячный эффект <b>'+fmt(fin.monthlyEffect)+' ₽</b> = <b style="font-size:15px">'+window.AppFinance.paybackText(fin.paybackMonths)+'</b></p>'+
-    '<p style="font-size:11px;color:#5a6b7e">Формула: инвестиции / (Δвыпуск × маржа + экономия себестоимости × выпуск) × 22 смены. Значения модельные, требуют подтверждения фактическими данными.</p></div>'+
+    '<p style="font-size:11px;color:#5a6b7e">Формула: инвестиции / (Δвыпуск × маржа + экономия себестоимости × выпуск) × 22 плановых окна. Значения модельные, требуют подтверждения фактическими данными.</p></div>'+
 
   '<div class="rep-sec"><h3>10. Итоговая эффективность</h3>'+
     '<div class="rep-kpis"><div><small>Выпуск</small><b>'+(outDp>=0?'+':'')+outDp.toFixed(0)+'%</b></div><div><small>Маршрут</small><b>'+(routeDp>=0?'+':'')+routeDp.toFixed(0)+'%</b></div><div><small>Себестоимость</small><b>'+(costDp>=0?'+':'')+costDp.toFixed(0)+'%</b></div><div><small>Индекс эффекта</small><b>'+score+'</b></div></div>'+
     '<div class="rep-verdict'+(verdictGood?'':' warn')+'">'+(verdictGood
-      ? '✓ Сценарий «'+esc(name)+'» улучшает поток: выпуск '+(fin.addOutput>=0?'+':'')+fin.addOutput+' шт./смену, окупаемость '+window.AppFinance.paybackText(fin.paybackMonths)+'. Рекомендуется пилотное внедрение с замером фактических времён.'
+      ? '✓ Сценарий «'+esc(name)+'» улучшает поток: выпуск '+(fin.addOutput>=0?'+':'')+fin.addOutput+' '+U()+'/план, окупаемость '+window.AppFinance.paybackText(fin.paybackMonths)+'. Рекомендуется пилотное внедрение с замером фактических времён.'
       : '⚠ Сценарий не даёт положительного эффекта относительно AS-IS. Требуется пересмотр: проверьте узкое место и комплектующие.')+'</div></div>'+
 
   '<div class="rep-foot">Отчёт сформирован прототипом цифрового двойника SMARTFACTORY VENTO-C. Все значения — расчётная модель на демонстрационных исходных данных (DEMO) и не являются телеметрией оборудования или бухгалтерским прогнозом. Перед внедрением подтвердите нормативы, планировку и экономику фактическими измерениями.</div>';
@@ -145,15 +153,18 @@ window.AppRep = {
       ...after.ops.map((o,i) => { const a = window.ASIS.ops[i];
         return [o.op+' '+o.name, a.eff==null?'—':Math.round(a.eff), o.eff==null?'—':Math.round(o.eff), (o.eff!=null&&a.eff!=null)?Math.round(o.eff-a.eff):'—']; }),[],
       ['Инвестиции, ₽', fin.invest.total],['Экономия, ₽/изд.', Math.round(fin.savingsPerUnit)],
-      ['Доп. выпуск, шт./смену', fin.addOutput],['Эффект, ₽/мес', Math.round(fin.monthlyEffect)],
+      ['Логистов (AS-IS → TO-BE)', (fin.logistsBefore||1)+' → '+(fin.logistsAfter||1)],
+      ['Оплата логистов, ₽/план', Math.round(fin.logistShiftDelta||0)],
+      ['Логистика в себестоимости, ₽/изд.', Math.round(before.econ.logistCost||0)+' → '+Math.round(after.econ.logistCost||0)],
+      ['Доп. выпуск, '+U()+'/план', fin.addOutput],['Эффект, ₽/мес', Math.round(fin.monthlyEffect)],
       ['Окупаемость', window.AppFinance.paybackText(fin.paybackMonths)]];
     window.AppCSV('VENTO-C_otchet_do_posle_DEMO.csv', rows);
     notify('Отчёт CSV выгружен');
   }
 };
 
-$('repPrint').addEventListener('click', AppRep.print);
-$('repCsv').addEventListener('click', AppRep.csv);
+$('repPrint').addEventListener('click', window.AppRep.print);
+$('repCsv').addEventListener('click', window.AppRep.csv);
 $('repScenario').addEventListener('change', e => { repSel = e.target.value; build(); });
 
 window.AppRender.report = function () {

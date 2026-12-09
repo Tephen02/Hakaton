@@ -44,7 +44,9 @@ function renderCompare() {
     rows.push('<tr' + (isCur ? ' class="cur"' : '') + '><td class="name">' + esc(name) + (isCur ? ' ◂' : '') + '</td>' +
       '<td class="num"><b>' + Math.round(d.cycle) + '</b> <span style="color:' + (dp < 0 ? 'var(--green)' : dp > 0 ? 'var(--bad)' : 'var(--ink3)') + '">(' + (dp > 0 ? '+' : '') + dp.toFixed(0) + '%)</span></td>' +
       '<td class="num">' + d.routes.product.len.toFixed(1) + '</td><td class="num">' + stationsCount + '</td>' +
-      '<td class="num">' + d.operatorsTotal + '</td><td class="num">' + fmt(fin.invest.total) + '</td>' +
+      '<td class="num">' + d.operatorsTotal + '</td>' +
+      '<td class="num"' + (d.logistics && d.logistics.count !== (window.ASIS.logistics ? window.ASIS.logistics.count : 1) ? ' style="color:var(--amber);font-weight:800"' : '') + '>' + (d.logistics ? d.logistics.count : 1) + '</td>' +
+      '<td class="num">' + fmt(fin.invest.total) + '</td>' +
       '<td class="num"><b>' + d.outputShift + '</b></td><td class="num">' + window.AppFinance.paybackText(fin.paybackMonths) + '</td></tr>');
   };
   push('AS-IS · базовый', window.ASIS_DATA, !S.context.id && !S.context.dirty);
@@ -114,11 +116,11 @@ window.AppScn = {
     });
   },
   exportCSV() {
-    const rows = [['Вариант','Цикл, с','Δ к AS-IS, %','Маршрут изделия, м','РМ','Операторы','Инвестиции, ₽','Выпуск/смена','Окупаемость']];
+    const rows = [['Вариант','Цикл, с','Δ к AS-IS, %','Маршрут изделия, м','РМ','Операторы','Логисты','Инвестиции, ₽','Выпуск/план','Окупаемость']];
     const add = (name, data) => {
       const { d, fin } = scenarioMetrics(data);
       rows.push([name, Math.round(d.cycle), ((d.cycle-window.ASIS.cycle)/window.ASIS.cycle*100).toFixed(1),
-        d.routes.product.len.toFixed(1), data.stations.length, d.operatorsTotal, fin.invest.total, d.outputShift,
+        d.routes.product.len.toFixed(1), data.stations.length, d.operatorsTotal, (d.logistics ? d.logistics.count : 1), fin.invest.total, d.outputShift,
         window.AppFinance.paybackText(fin.paybackMonths)]);
     };
     add('AS-IS', window.ASIS_DATA);
@@ -129,11 +131,11 @@ window.AppScn = {
   }
 };
 
-$('scnNew').addEventListener('click', AppScn.create);
-$('scnSave').addEventListener('click', AppScn.save);
-$('scnAsIs').addEventListener('click', AppScn.toAsIs);
-$('scnDiscard').addEventListener('click', AppScn.discard);
-$('scnExport').addEventListener('click', AppScn.exportCSV);
+$('scnNew').addEventListener('click', window.AppScn.create);
+$('scnSave').addEventListener('click', window.AppScn.save);
+$('scnAsIs').addEventListener('click', window.AppScn.toAsIs);
+$('scnDiscard').addEventListener('click', window.AppScn.discard);
+$('scnExport').addEventListener('click', window.AppScn.exportCSV);
 
 window.AppRender.whatif = function () { renderBar(); renderCompare(); renderFinance(); };
 window.App.refresh();

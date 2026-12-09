@@ -3,6 +3,8 @@
 (function () {
 'use strict';
 const S = window.AppState, C = window.AppCalc, G = window.AppGeom;
+const OPS = window.AppOps || {};
+const U = () => (OPS.unit ? OPS.unit(S) : 'шт.');
 
 function bottleneckStation() {
   const bn = S.derived.bottleneck;
@@ -15,14 +17,14 @@ function suggest() {
   if (stBn && stBn.operators < 4) {
     const p = C.predict(s => { s.stations.find(x => x.id === stBn.id).operators++; });
     out.push({ type:'add', to:stBn.id, title:'+1 оператор на РМ-'+stBn.code,
-      desc:'Цикл линии '+Math.round(d.cycle)+' → '+Math.round(p.cycle)+' с · выпуск '+d.outputShift+' → '+p.outputShift+' шт./смену', p });
+      desc:'Цикл линии '+Math.round(d.cycle)+' → '+Math.round(p.cycle)+' с · выпуск '+d.outputShift+' → '+p.outputShift+' '+U()+'/план', p });
   }
   const donor = S.stations.filter(x => x.operators > 1 && x.op !== bn.op)
     .sort((a,b) => (d.ops[a.op-1].eff||0)-(d.ops[b.op-1].eff||0))[0];
   if (donor && stBn) {
     const p = C.predict(s => { s.stations.find(x => x.id === donor.id).operators--; s.stations.find(x => x.id === stBn.id).operators++; });
     out.push({ type:'transfer', from:donor.id, to:stBn.id, title:'Перевести оператора РМ-'+donor.code+' → РМ-'+stBn.code,
-      desc:'Без найма: цикл '+Math.round(d.cycle)+' → '+Math.round(p.cycle)+' с · выпуск '+p.outputShift+' шт./смену', p });
+      desc:'Без найма: цикл '+Math.round(d.cycle)+' → '+Math.round(p.cycle)+' с · выпуск '+p.outputShift+' '+U()+'/план', p });
   }
   if (S.stations.length < 12 && stBn) {
     const p = C.predict(s => {
@@ -31,7 +33,7 @@ function suggest() {
       if (spot) s.stations.push({ id:'rm'+st.op+'_'+Math.random().toString(36).slice(2,7), op:st.op, x:spot.x, z:spot.z, a:st.a, w:st.w, d:st.d, time:st.time, operators:st.operators, cost:st.cost });
     });
     out.push({ type:'parallel', to:stBn.id, title:'Параллельный пост операции '+bn.op,
-      desc:'Инвестиции ≈ '+fmt(Math.round(stBn.cost*1.15+25000))+' ₽ · цикл '+Math.round(d.cycle)+' → '+Math.round(p.cycle)+' с · выпуск '+p.outputShift+' шт./смену', p });
+      desc:'Инвестиции ≈ '+fmt(Math.round(stBn.cost*1.15+25000))+' ₽ · цикл '+Math.round(d.cycle)+' → '+Math.round(p.cycle)+' с · выпуск '+p.outputShift+' '+U()+'/план', p });
   }
   return out;
 }
@@ -42,8 +44,8 @@ function renderBnHero() {
   const over = bn.eff > S.economics.takt;
   const q = d.queues.find(x => x.op === bn.op);
   const queueTxt = q && q.queue > 0
-    ? 'Перед РМ-'+String(bn.op).padStart(2,'0')+' накапливается <b style="color:var(--bad)">+'+q.queue+' изделий за смену</b>: поступает '+q.arrival+', обрабатывается '+q.cap+'. Незавершённое производство замораживает оборотные средства и скрывает дефекты.'
-    : 'Очередь перед постом не растёт при текущем темпе запуска ('+d.launch+' шт./смену), но резерв мощности минимален.';
+    ? 'Перед РМ-'+String(bn.op).padStart(2,'0')+' накапливается <b style="color:var(--bad)">+'+q.queue+' '+U()+' за план</b>: поступает '+q.arrival+', обрабатывается '+q.cap+'. Незавершённое производство замораживает оборотные средства и скрывает дефекты.'
+    : 'Очередь перед постом не растёт при текущем темпе запуска ('+d.launch+' '+U()+'/план), но резерв мощности минимален.';
   const recs = suggest();
   const best = recs[0];
   el.innerHTML = '<div class="bn-hero'+(over?'':' ok')+'">'+
@@ -54,7 +56,7 @@ function renderBnHero() {
       '<div><span class="lbl">Операция</span><b style="font-size:14px">'+esc(bn.name)+'</b><br><span class="tag calc">РАСЧЁТ</span></div>'+
     '</div>'+
     '<div class="bn-explain">'+
-      '<div><h5>Почему это проблема</h5>'+queueTxt+' Выпуск всей линии ограничен '+d.outputShift+' шт./смену независимо от скорости остальных постов.</div>'+
+      '<div><h5>Почему это проблема</h5>'+queueTxt+' Выпуск всей линии ограничен '+d.outputShift+' '+U()+'/план независимо от скорости остальных постов.</div>'+
       '<div><h5>Что можно сделать</h5><div class="act">'+
         '<button class="btn sm" onclick="App.go(\'optimization\')">⚡ Каталог улучшений операции '+bn.op+'</button>'+
         (best ? '<button class="btn sm primary" onclick="AppAn.apply(\''+best.type+'\',\''+(best.from||'')+'\',\''+best.to+'\')">'+esc(best.title)+'</button>' : '')+
@@ -75,14 +77,14 @@ function renderQueues() {
     const bars = Math.min(8, Math.ceil(n/10));
     const cls = q ? (q.level === 'bad' ? 'hot' : q.level === 'warn' ? 'warm' : '') : '';
     return '<div class="qnode" onclick="'+(st?'App.focusStation(\''+st.id+'\')':'')+'">'+
-      '<span class="qcount '+(q?q.level:'ok')+'">'+(n>0?'+'+n+' шт.':'0')+'</span>'+
+      '<span class="qcount '+(q?q.level:'ok')+'">'+(n>0?'+'+n+' '+U():'0')+'</span>'+
       '<div class="qstack '+cls+'">'+'<i></i>'.repeat(bars)+'</div>'+
       '<span class="qop '+(o.status==='bad'?'bad':o.status==='warn'?'warn':'')+'">РМ-'+String(o.op).padStart(2,'0')+'</span>'+
       '<span class="qeff">'+(o.eff==null?'—':Math.round(o.eff)+' с · '+Math.round(o.load)+'%')+'</span></div>';
   }).join('');
   const top = d.queues.filter(q => q.queue > 0).sort((a,b) => b.queue-a.queue).slice(0,3);
   $('queueList').innerHTML = top.length
-    ? top.map(q => '<div class="issue '+q.level+'"><h4>Очередь перед РМ-'+String(q.op).padStart(2,'0')+': +'+q.queue+' шт./смену</h4><p>Пост получает '+q.arrival+' изделий/смену, пропускает '+q.cap+'. Разница оседает в НЗП. Решение: ускорить операцию, добавить пост или снизить темп запуска до '+q.cap+' шт./смену.</p></div>').join('')
+    ? top.map(q => '<div class="issue '+q.level+'"><h4>Очередь перед РМ-'+String(q.op).padStart(2,'0')+': +'+q.queue+' '+U()+'/план</h4><p>Пост получает '+q.arrival+' '+U()+' за план, пропускает '+q.cap+'. Разница оседает в НЗП. Решение: ускорить операцию, добавить пост или снизить темп запуска до '+q.cap+' '+U()+'/план.</p></div>').join('')
     : '<p style="color:var(--green);font-size:12.5px">✓ Накопления НЗП перед постами не обнаружено при текущем темпе запуска.</p>';
 }
 
@@ -106,12 +108,12 @@ function renderStock() {
   $('stockGrid').innerHTML = d.stock.map(x => {
     const col = x.status === 'bad' ? 'var(--bad)' : x.status === 'warn' ? 'var(--warn)' : 'var(--green)';
     const st = S.stations.find(s => s.op === x.op);
-    const pl = parts.filter((p,i) => partOps[i+1] === x.op).length;
-    return '<div class="stock-card" style="--sc:'+col+'"><h4>РМ-'+String(x.op).padStart(2,'0')+' · '+esc(names[x.op])+'</h4>'+
+    const pl = (S.parts || []).filter((p, i) => (S.partOps || {})[i+1] === x.op).length;
+    return '<div class="stock-card" style="--sc:'+col+'"><h4>РМ-'+String(x.op).padStart(2,'0')+' · '+esc(OPS.short(S, x.op))+'</h4>'+
       '<div class="kits">'+x.kits+' <small>комплектов</small></div>'+
       '<div class="progress"><i style="width:'+Math.min(100,x.cov)+'%;background:'+col+'"></i></div>'+
-      '<p>Покрытие сменной потребности: <b style="color:'+col+'">'+Math.round(x.cov)+'%</b> ('+x.need+' шт.) · '+pl+' позиций спецификации'+
-      (x.status==='bad'?'<br><b style="color:var(--bad)">⚠ Нехватка: выпуск остановится на '+x.kits+' изделиях</b>':'')+'</p>'+
+      '<p>Покрытие потребности плана: <b style="color:'+col+'">'+Math.round(x.cov)+'%</b> ('+x.need+' '+OPS.unit(S)+')'+(pl?' · '+pl+' позиций спецификации':'')+
+      (x.status==='bad'?'<br><b style="color:var(--bad)">⚠ Нехватка: выпуск остановится на '+x.kits+' '+U()+'</b>':'')+'</p>'+
       '<button class="btn sm'+(x.status==='bad'?' primary':'')+'" style="width:100%" onclick="App.restock('+x.op+',60)">＋ Пополнить на 60</button></div>';
   }).join('');
 }
@@ -136,8 +138,37 @@ window.AppAn = {
   }
 };
 
+function renderLogistics() {
+  const el = $('logPanel'), d = S.derived, lg = d.logistics;
+  if (!el || !lg) return;
+  const K = 0.78, planMin = d.plan ? d.plan.minutes : 20, planReal = d.plan ? d.plan.real : 0;
+  const nextCycle = lg.baseCycle/(1 + lg.count*K);              // эффект ещё одного логиста
+  const gain = lg.cycle > 0 ? (1 - nextCycle/lg.cycle)*100 : 0;
+  const addCost = lg.rate*planMin/60;                            // оплата за плановое окно
+  const addUnit = planReal > 0 ? addCost/planReal : addCost;
+  const col = lg.limit ? 'var(--bad)' : 'var(--green)';
+  el.innerHTML =
+    '<div class="planbar">' +
+      '<span class="t">Логисты</span>' +
+      '<span class="stepper"><button type="button" onclick="App.logistAdj(-1)">−</button><b id="logistValAn">' + lg.count + '</b><button type="button" onclick="App.logistAdj(1)">+</button></span>' +
+      '<span class="tag calc">цикл подвоза ' + Math.round(lg.cycle) + ' с</span>' +
+      '<span class="hint">ставка ' + fmt(lg.rate) + ' ₽/час · оплата за план ' + fmt(Math.round(lg.shiftCost)) + ' ₽</span>' +
+    '</div>' +
+    '<div class="fc-res">' +
+      '<div><small>Цикл подвоза (1 логист)</small><b>' + Math.round(lg.baseCycle) + ' с</b></div>' +
+      '<div><small>Цикл подвоза сейчас</small><b style="color:var(--cyan)">' + Math.round(lg.cycle) + ' с</b></div>' +
+      '<div><small>Интервал подвоза к посту</small><b style="color:' + col + '">' + Math.round(lg.wait) + ' с</b></div>' +
+      '<div><small>Логистика в себестоимости</small><b>' + fmt(lg.unitCost) + ' ₽/изд.</b></div>' +
+    '</div>' +
+    '<ul class="lack-list"><li>' + (lg.limit
+      ? 'Подвоз ограничивает поток: интервал ' + Math.round(lg.wait) + ' с больше цикла постов ' + Math.round(d.bottleneck ? d.bottleneck.eff : 0) + ' с. Ещё один логист сократит цикл подвоза на ' + Math.round(gain) + '% (до ' + Math.round(nextCycle) + ' с) за +' + fmt(Math.round(addCost)) + ' ₽/план.'
+      : 'Подвоз не ограничивает поток: ' + Math.round(lg.wait) + ' с на пост при цикле линии ' + Math.round(d.cycle) + ' с. Ещё один логист даст −' + Math.round(gain) + '% цикла подвоза, но +' + fmt(Math.round(addCost)) + ' ₽/план (+' + fmt(Math.round(addUnit)) + ' ₽/изд.).') +
+    '</li></ul>';
+}
+
 window.AppRender.analyticsExtra = function () {
-  renderBnHero(); renderQueues(); renderBalance(); renderStock();
+  renderBnHero(); renderQueues(); renderBalance(); renderStock(); renderLogistics();
+  if (window.AppPlan) { const el = $('anPlan'); if (el) el.innerHTML = window.AppPlan.summary(); }
   $('finAnalytics').innerHTML = window.AppFinCards(window.AppFinance.compute(S));
 };
 window.App.refresh();
